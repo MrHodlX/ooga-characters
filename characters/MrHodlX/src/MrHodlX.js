@@ -157,6 +157,74 @@
     l.fill(0, 3, 0, 1, 0, 5, k.color("#141416"));
     k.parts.legR.geometry = k.parts.legL.geometry = k.vg(l, { x: -2 * k.u, y: -5 * k.u, z: -2.5 * k.u });
   };
+  // The pet: a white pit mix with dark brindle patches round both eyes (the left one up over the brow),
+  // pink half-folded ears, a black nose and a dark green collar with a gold buckle.
+  const DOG = { white: "#f2efe9", shade: "#dcd7ce", patch: "#4b443e", pink: "#e8a2a5", ink: "#151414", iris: "#7a4520", collar: "#1f4a37", gold: "#c9a24a" };
+  const turn = (g, rx, ry, rz, tx, ty, tz) => {
+    const v = g.verts, cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry), cz = Math.cos(rz), sz = Math.sin(rz);
+    for (let i = 0; i < v.length; i += 3) {
+      let x = v[i], y = v[i + 1], z = v[i + 2], t;
+      t = y * cx - z * sx; z = y * sx + z * cx; y = t;
+      t = x * cy + z * sy; z = -x * sy + z * cy; x = t;
+      t = x * cz - y * sz; y = x * sz + y * cz; x = t;
+      v[i] = x + tx; v[i + 1] = y + ty; v[i + 2] = z + tz;
+    }
+    return g;
+  };
+  const plate = (H, g, pts, half, color, side) => {
+    const foot = pts.map(([x, y]) => [x, y, 0]);
+    H.slab(g, foot, [0, 0, 1], half, 0.88, color, side);
+    H.slab(g, foot, [0, 0, -1], half, 0.88, color, side);
+    return g;
+  };
+  // A loft run forward (+z) instead of up: a section's z offset moves it down.
+  const fore = (H, sections, colors, y, z) => turn(H.loft(geometry(), sections, colors), Math.PI / 2, 0, 0, 0, y, z);
+  const dogEar = (H, s) => {
+    const m = (pts) => pts.map(([x, y]) => [x * s, y]);
+    const low = plate(H, geometry(), m([[-0.6, 0], [0.6, 0], [0.38, 1.05], [-0.3, 1.05]]), 0.13, DOG.white, DOG.shade);
+    H.slab(low, m([[-0.32, 0.15], [0.36, 0.15], [0.22, 1.0], [-0.14, 1.0]]).map(([x, y]) => [x, y, 0.13]), [0, 0, 1], 0.03, 0.9, DOG.pink);
+    const tip = turn(plate(H, geometry(), m([[-0.3, 0], [0.38, 0], [0.12, 0.85]]), 0.12, DOG.white, DOG.shade), 1.15, 0, 0, 0, 1.03, 0.02);
+    return turn(merge(low, tip), -0.1, 0.4 * s, -0.5 * s, 1.0 * s, 7.85, 3.25);
+  };
+  const dogBody = (H) => {
+    const { white, shade, patch, ink, iris, collar, gold } = DOG;
+    const g = fore(H, [[0, 1.1, 1.15, 0.45], [1.0, 1.5, 1.5, 0.55], [2.6, 1.3, 1.25, 0.5, 0, -0.2], [4.3, 1.65, 1.8, 0.6, 0, 0.15], [5.7, 1.45, 1.5, 0.55, 0, -0.1], [6.3, 1.0, 1.0, 0.4, 0, -0.4]], white, 4.3, -3.0);
+    H.loft(g, [[4.6, 1.15, 1.1, 0.45, 0, 2.4], [5.9, 1.05, 1.0, 0.4, 0, 3.0], [6.6, 1.0, 0.95, 0.4, 0, 3.3]], white);
+    H.loft(g, [[6.0, 1.05, 1.0, 0.4, 0, 3.6], [6.5, 1.45, 1.3, 0.55, 0, 3.6], [7.6, 1.45, 1.25, 0.55, 0, 3.6], [8.2, 1.0, 0.95, 0.4, 0, 3.5]], white);
+    H.loft(g, [[5.15, 1.2, 1.15, 0.46, 0, 2.66], [5.55, 1.17, 1.12, 0.45, 0, 2.85]], collar);
+    H.slab(g, [[-0.24, 5.18, 3.98], [0.24, 5.18, 3.98], [0.24, 5.52, 4.13], [-0.24, 5.52, 4.13]], [0, -0.4, 0.92], 0.05, 0.75, gold);
+    const muzzle = fore(H, [[0, 0.85, 0.62, 0.28], [1.0, 0.72, 0.52, 0.24, 0, 0.05], [1.4, 0.56, 0.42, 0.18, 0, 0.08], [1.75, 0.32, 0.26, 0.1, 0, 0.1]], [white, white, ink], 6.75, 4.5);
+    const jaw = fore(H, [[0, 0.7, 0.24, 0.1], [1.15, 0.5, 0.2, 0.08, 0, 0.03]], white, 6.05, 4.5);
+    const lip = fore(H, [[0, 0.82, 0.04, 0.02], [1.2, 0.56, 0.04, 0.02, 0, 0.04]], ink, 6.27, 4.5);
+    const z = 4.86;
+    H.slab(g, [[-1.0, 7.0], [-0.3, 6.95], [-0.15, 7.35], [-0.35, 7.7], [-0.85, 7.72], [-1.1, 7.4]].map(([x, y]) => [x, y, z]), [0, 0, 1], 0.03, 1, patch);
+    H.slab(g, [[0.15, 6.95], [0.95, 6.9], [1.3, 7.3], [1.3, 7.95], [0.95, 8.15], [0.4, 7.8], [0.15, 7.4]].map(([x, y]) => [x, y, z]), [0, 0, 1], 0.03, 1, patch);
+    for (const s of [-1, 1]) {
+      const x = 0.62 * s;
+      H.slab(g, H.rect(x - 0.24, x + 0.24, 7.16, 7.5, z + 0.03, 0.08), [0, 0, 1], 0.03, 1, ink);
+      H.slab(g, H.rect(x - 0.16, x + 0.16, 7.2, 7.46, z + 0.06, 0.06), [0, 0, 1], 0.02, 1, iris);
+      H.slab(g, H.rect(x - 0.09, x + 0.03, 7.34, 7.44, z + 0.08), [0, 0, 1], 0.01, 1, "#ffffff");
+    }
+    return merge(g, muzzle, jaw, lip, dogEar(H, -1), dogEar(H, 1));
+  };
+  const dogLeg = (H, rear) => H.loft(geometry(), rear
+    ? [[-3.8, 0.5, 0.62, 0.18, 0, 0.15], [-3.45, 0.46, 0.56, 0.16, 0, 0.1], [-2.0, 0.4, 0.45, 0.15, 0, -0.15], [-0.8, 0.62, 0.75, 0.24, 0, -0.05], [0.6, 0.8, 0.95, 0.3]]
+    : [[-3.8, 0.5, 0.62, 0.18, 0, 0.15], [-3.45, 0.46, 0.56, 0.16, 0, 0.1], [-1.8, 0.42, 0.48, 0.16], [-0.3, 0.55, 0.62, 0.22], [0.6, 0.7, 0.75, 0.26]], [DOG.shade, DOG.white, DOG.white, DOG.white]);
+  const dog = (k) => {
+    const H = BL.heroBody, u = k.u * 2.15, h = k.h;
+    const node = createNode({ position: { x: 1.45 * h, y: -k.legH, z: 0.1 * h }, geometry: H.scaled(dogBody(H), u) });
+    const front = H.scaled(dogLeg(H, false), u), back = H.scaled(dogLeg(H, true), u);
+    node.legs = [[-0.8, 2.2, front], [0.8, 2.2, front], [-0.85, -2.0, back], [0.85, -2.0, back]].map(([x, z, leg]) => {
+      const n = createNode({ position: { x: x * u, y: 3.8 * u, z: z * u }, geometry: leg });
+      addChild(node, n);
+      return n;
+    });
+    const tail = H.loft(geometry(), [[0, 0.3, 0.3, 0.12], [1.2, 0.25, 0.25, 0.1, 0, 0.12], [2.6, 0.16, 0.16, 0.06, 0, 0.4], [3.6, 0.07, 0.07, 0.03, 0, 0.75]], DOG.white);
+    node.tail = createNode({ position: { x: 0, y: 4.9 * u, z: -3.0 * u }, geometry: H.scaled(turn(tail, -(Math.PI / 2 + 0.85), 0, 0, 0, 0, 0), u) });
+    addChild(node, node.tail);
+    node.packAt = { y: 6.0 * u, z: -0.6 * u, scale: 0.45 };
+    return node;
+  };
   BL.characters.add({
     handle: "MrHodlX",
     joined: 1788800920,
@@ -174,6 +242,8 @@
       extras(k) {
         addChild(k.root, createNode({ geometry: cloak(k) }));
         addChild(k.parts.torso, createNode({ position: { x: 0, y: 0.34 * k.h, z: 0.205 * k.h }, scale: { x: k.h, y: k.h, z: k.h }, geometry: coin() }));
+        k.parts.dog = dog(k);
+        addChild(k.root, k.parts.dog);
       }
     }
   });
