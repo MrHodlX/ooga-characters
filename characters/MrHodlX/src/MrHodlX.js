@@ -104,11 +104,11 @@
     return R;
   };
   const both = (g, q, c) => { face(g, q, c); face(g, q.slice().reverse(), c); };
-  const HOOD = [[0.5, 0.4, -0.17, 0], [0.41, 0.39, -0.05, -0.01], [0.385, 0.385, 0.1, -0.02], [0.385, 0.385, 0.36, -0.03],
-    [0.34, 0.34, 0.56, -0.05], [0.235, 0.235, 0.72, -0.08], [0.1, 0.1, 0.81, -0.11], [0.02, 0.02, 0.83, -0.12]];
+  const HOOD = [[0.46, 0.38, -0.16, 0], [0.345, 0.345, -0.05, 0], [0.35, 0.35, 0.1, 0], [0.35, 0.35, 0.3, 0],
+    [0.33, 0.33, 0.46, -0.005], [0.245, 0.245, 0.6, -0.01], [0.115, 0.115, 0.69, -0.015], [0.02, 0.02, 0.715, -0.015]];
   const hoodGeometry = cached(() => {
     const g = geometry(), open = 0.9, from = Math.PI / 2 + open, to = Math.PI * 2.5 - open, n = 10;
-    const out = shell(g, HOOD, from, to, n, false, 0), inn = shell(g, HOOD, from, to, n, true, 0.02);
+    const out = shell(g, HOOD, from, to, n, false, 0), inn = shell(g, HOOD, from, to, n, true, 0.012);
     for (let p = 0; p < HOOD.length - 1; p++) for (const s of [0, n]) both(g, [out[p][s], out[p + 1][s], inn[p + 1][s], inn[p][s]], LINING);
     for (let s = 0; s < n; s++) both(g, [out[0][s], out[0][s + 1], inn[0][s + 1], inn[0][s]], ORANGE);
     for (let p = 0; p < HOOD.length - 2; p++) for (const s of [0, n]) both(g, [out[p][s], out[p + 1][s], inn[p + 1][s], inn[p][s]], ORANGE);
@@ -121,8 +121,8 @@
   const cloak = (k) => {
     const key = k.h + ":" + k.legH;
     if (!cloaks.has(key)) {
-      const h = k.h, hem = -k.legH * 0.5, g = geometry(), z = 0.01 * h;
-      const rings = [[0.35 * h, 0.32 * h, hem, z], [0.32 * h, 0.29 * h, (hem - 0.17 * h) / 2, z], [0.305 * h, 0.275 * h, -0.17 * h, z],
+      const h = k.h, hem = -k.legH + 0.07 * h, g = geometry(), z = 0.01 * h;
+      const rings = [[0.38 * h, 0.35 * h, hem, z], [0.335 * h, 0.305 * h, (hem - 0.17 * h) / 2, z], [0.305 * h, 0.275 * h, -0.17 * h, z],
         [0.27 * h, 0.235 * h, 0.04 * h, z], [0.245 * h, 0.205 * h, 0.1 * h, z]];
       const out = shell(g, rings, 0, Math.PI * 2, 8, false, 0), inn = shell(g, rings, 0, Math.PI * 2, 8, true, 0.012 * h);
       for (let s = 0; s < 8; s++) both(g, [out[0][s], out[0][s + 1], inn[0][s + 1], inn[0][s]], ORANGE);
