@@ -87,7 +87,7 @@
     stick.weaponLength = 20 * u;
     return stick;
   };
-  const CLOTH = ["#1b1b1f", "#222227", "#2a2a30"].map(hexToRgb), LINING = hexToRgb("#0e0e11"), ORANGE = hexToRgb("#f7931a");
+  const CLOTH = ["#1b1b1f", "#222227", "#2a2a30"].map(hexToRgb), LINING = hexToRgb("#0e0e11"), ORANGE = hexToRgb("#f7931a"), LEATHER = hexToRgb("#2a1d14");
   const shell = (g, rings, from, to, n, inward, inset, tint) => {
     const R = rings.map(([rx, rz, y, dz]) => {
       const ring = [];
@@ -104,7 +104,7 @@
     return R;
   };
   const both = (g, q, c) => { face(g, q, c); face(g, q.slice().reverse(), c); };
-  const HOOD = [[0.46, 0.38, -0.16, 0], [0.345, 0.345, -0.05, 0], [0.35, 0.35, 0.1, 0], [0.35, 0.35, 0.3, 0],
+  const HOOD = [[0.53, 0.41, -0.17, 0], [0.345, 0.345, -0.05, 0], [0.35, 0.35, 0.1, 0], [0.35, 0.35, 0.3, 0],
     [0.33, 0.33, 0.46, -0.005], [0.245, 0.245, 0.6, -0.01], [0.115, 0.115, 0.69, -0.015], [0.02, 0.02, 0.715, -0.015]];
   const hoodGeometry = cached(() => {
     const g = geometry(), open = 0.9, from = Math.PI / 2 + open, to = Math.PI * 2.5 - open, n = 10;
@@ -121,13 +121,20 @@
   const cloak = (k) => {
     const key = k.h + ":" + k.legH;
     if (!cloaks.has(key)) {
-      const h = k.h, hem = -k.legH + 0.07 * h, g = geometry(), z = 0.01 * h;
-      const rings = [[0.38 * h, 0.35 * h, hem, z], [0.335 * h, 0.305 * h, (hem - 0.17 * h) / 2, z], [0.305 * h, 0.275 * h, -0.17 * h, z],
-        [0.27 * h, 0.235 * h, 0.04 * h, z], [0.245 * h, 0.205 * h, 0.1 * h, z]];
-      const out = shell(g, rings, 0, Math.PI * 2, 8, false, 0), inn = shell(g, rings, 0, Math.PI * 2, 8, true, 0.012 * h);
+      const h = k.h, hem = -k.legH + 0.07 * h, g = geometry(), z = 0.01 * h, o = 0.38, from = Math.PI / 2 + o, to = Math.PI * 2.5 - o;
+      const low = [[0.33 * h, 0.3 * h, hem, z], [0.315 * h, 0.285 * h, (hem - 0.17 * h) / 2, z], [0.3 * h, 0.27 * h, -0.17 * h, z], [0.275 * h, 0.24 * h, 0.02 * h, z]];
+      const high = [low[3], [0.25 * h, 0.21 * h, 0.1 * h, z]];
+      const out = shell(g, low, from, to, 8, false, 0), inn = shell(g, low, from, to, 8, true, 0.012 * h);
+      shell(g, high, 0, Math.PI * 2, 8, false, 0);
+      for (let p = 0; p < low.length - 1; p++) for (const s of [0, 8]) both(g, [out[p][s], out[p + 1][s], inn[p + 1][s], inn[p][s]], ORANGE);
       for (let s = 0; s < 8; s++) both(g, [out[0][s], out[0][s + 1], inn[0][s + 1], inn[0][s]], ORANGE);
-      shell(g, [rings[0], [rings[0][0] * 0.98, rings[0][1] * 0.98, hem + 0.06 * h, z]], 0, Math.PI * 2, 8, false, -0.006 * h, ORANGE);
-      cloaks.set(key, g);
+      shell(g, low, from, from + 0.1, 1, false, -0.005 * h, ORANGE);
+      shell(g, low, to - 0.1, to, 1, false, -0.005 * h, ORANGE);
+      shell(g, [low[0], [low[0][0] * 0.99, low[0][1] * 0.99, hem + 0.05 * h, z]], from, to, 8, false, -0.005 * h, ORANGE);
+      shell(g, [[0.275 * h, 0.24 * h, -0.015 * h, z], [0.272 * h, 0.237 * h, 0.055 * h, z]], 0, Math.PI * 2, 8, false, -0.01 * h, LEATHER);
+      const y = 0.02 * h, f = 0.25 * h + z + 0.008 * h;
+      cloaks.set(key, merge(g, box({ w: 0.085 * h, h: 0.075 * h, d: 0.02 * h, color: "#f7931a", offset: { x: 0, y, z: f } }),
+        box({ w: 0.045 * h, h: 0.035 * h, d: 0.022 * h, color: "#2a1d14", offset: { x: 0, y, z: f + 0.002 * h } })));
     }
     return cloaks.get(key);
   };
@@ -145,6 +152,10 @@
     v.fill(0, 2, 2, 2, 0, 2, k.color("#f7931a"));
     v.fill(-1, 3, 8, 10, -1, 3, s);
     k.parts.armR.geometry = k.parts.armL.geometry = k.vg(v, { x: -1.5 * k.u, y: -11 * k.u, z: -1.5 * k.u });
+    const l = BL.models.makeVox();
+    l.fill(0, 3, 2, 4, 0, 3, k.color("#2b2d33"));
+    l.fill(0, 3, 0, 1, 0, 5, k.color("#141416"));
+    k.parts.legR.geometry = k.parts.legL.geometry = k.vg(l, { x: -2 * k.u, y: -5 * k.u, z: -2.5 * k.u });
   };
   BL.characters.add({
     handle: "MrHodlX",
