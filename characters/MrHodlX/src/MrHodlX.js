@@ -158,7 +158,7 @@
     k.parts.legR.geometry = k.parts.legL.geometry = k.vg(l, { x: -2 * k.u, y: -5 * k.u, z: -2.5 * k.u });
   };
   // The pet: a white pit mix with dark brindle patches round both eyes (the left one up over the brow),
-  // pink half-folded ears, a black nose and a dark green collar with a gold buckle.
+  // pink half-folded ears, a black nose and a dark green collar with a gold buckle at the back.
   const DOG = { white: "#f2efe9", shade: "#dcd7ce", patch: "#4b443e", pink: "#e8a2a5", ink: "#151414", iris: "#7a4520", collar: "#1f4a37", gold: "#c9a24a", speck: "#d6c9bc", freckle: "#7d5a5c" };
   const turn = (g, rx, ry, rz, tx, ty, tz) => {
     const v = g.verts, cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry), cz = Math.cos(rz), sz = Math.sin(rz);
@@ -250,13 +250,10 @@
     H.loft(g, [[4.6, 1.15, 1.1, 0.45, 0, 2.4], [5.9, 1.05, 1.0, 0.4, 0, 3.0], [6.6, 1.0, 0.95, 0.4, 0, 3.3]], white);
     H.loft(g, [[6.0, 1.05, 1.0, 0.4, 0, 3.6], [6.5, 1.58, 1.3, 0.58, 0, 3.6], [7.6, 1.48, 1.25, 0.55, 0, 3.6], [8.2, 1.0, 0.95, 0.4, 0, 3.5]], white);
     // The collar, as the island's rescue dogs wear theirs: a thin rounded strap square to the sloping neck,
-    // low at the throat and high at the nape, snug on it, with the gold buckle on its side and a ring under the chin.
-    // His neck hardly shows between head and shoulders, so the loop rides outside both: over the top of his
-    // shoulders just behind his head, down his sides, and under his throat.
-    const CW = 1.5, CD = 0.98;
+    // low at the throat and high at the nape, snug round it, with the gold buckle at the back of his neck.
+    const CW = 1.14, CD = 0.98;
     const band = H.loft(geometry(), [[-0.15, CW - 0.04, CD - 0.04, 0.41], [-0.1, CW, CD, 0.45], [0.1, CW, CD, 0.45], [0.15, CW - 0.04, CD - 0.04, 0.41]], collar, [false, false]);
-    H.slab(band, [[CW, -0.13, 0.1], [CW, -0.13, 0.42], [CW, 0.13, 0.42], [CW, 0.13, 0.1]], [1, 0, 0], 0.06, 0.7, gold);
-    H.slab(band, [[-0.1, -0.1, CD], [0.1, -0.1, CD], [0.1, -0.3, CD - 0.03], [-0.1, -0.3, CD - 0.03]], [0, -0.3, 0.95], 0.05, 0.6, gold);
+    H.slab(band, [[0.17, -0.13, -CD], [-0.17, -0.13, -CD], [-0.17, 0.13, -CD], [0.17, 0.13, -CD]], [0, 0, -1], 0.06, 0.7, gold);
     const neckband = turn(band, 0.55, 0, 0, 0, 5.66, 2.95);
     const muzzle = fore(H, [[0, 0.85, 0.62, 0.28], [1.0, 0.72, 0.52, 0.24, 0, 0.05], [1.4, 0.56, 0.42, 0.18, 0, 0.08], [1.75, 0.32, 0.26, 0.1, 0, 0.1]], [white, white, ink], 6.75, 4.5);
     const jaw = fore(H, [[0, 0.7, 0.24, 0.1], [1.15, 0.5, 0.2, 0.08, 0, 0.03]], white, 6.05, 4.5);
