@@ -159,7 +159,7 @@
   };
   // The pet: a white pit mix with dark brindle patches round both eyes (the left one up over the brow),
   // pink half-folded ears, a black nose and a dark green collar with a gold buckle.
-  const DOG = { white: "#f2efe9", shade: "#dcd7ce", patch: "#4b443e", pink: "#e8a2a5", ink: "#151414", iris: "#7a4520", collar: "#1f4a37", gold: "#c9a24a" };
+  const DOG = { white: "#f2efe9", shade: "#dcd7ce", patch: "#4b443e", pink: "#e8a2a5", ink: "#151414", iris: "#7a4520", collar: "#1f4a37", gold: "#c9a24a", speck: "#d6c9bc", freckle: "#7d5a5c" };
   const turn = (g, rx, ry, rz, tx, ty, tz) => {
     const v = g.verts, cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry), cz = Math.cos(rz), sz = Math.sin(rz);
     for (let i = 0; i < v.length; i += 3) {
@@ -183,14 +183,72 @@
     const m = (pts) => pts.map(([x, y]) => [x * s, y]);
     const low = plate(H, geometry(), m([[-0.6, 0], [0.6, 0], [0.38, 1.05], [-0.3, 1.05]]), 0.13, DOG.white, DOG.shade);
     H.slab(low, m([[-0.32, 0.15], [0.36, 0.15], [0.22, 1.0], [-0.14, 1.0]]).map(([x, y]) => [x, y, 0.13]), [0, 0, 1], 0.03, 0.9, DOG.pink);
+    for (const [x, y] of [[-0.12, 0.35], [0.14, 0.55], [0.02, 0.8], [0.22, 0.3]]) H.slab(low, H.rect(x * s - 0.05, x * s + 0.05, y - 0.05, y + 0.05, 0.16), [0, 0, 1], 0.015, 1, DOG.freckle);
     const tip = turn(plate(H, geometry(), m([[-0.3, 0], [0.38, 0], [0.12, 0.85]]), 0.12, DOG.white, DOG.shade), 1.15, 0, 0, 0, 1.03, 0.02);
     return turn(merge(low, tip), -0.1, 0.4 * s, -0.5 * s, 1.0 * s, 7.85, 3.25);
   };
+  // The trunk's rings, run forward from the rump: a deep chest and broad shoulders over a tucked waist.
+  const BACK = [[0, 1.1, 1.15, 0.45], [1.0, 1.55, 1.5, 0.55], [2.6, 1.32, 1.25, 0.5, 0, -0.2], [4.3, 1.75, 1.85, 0.62, 0, 0.15], [5.7, 1.55, 1.5, 0.58, 0, -0.1], [6.3, 1.05, 1.0, 0.4, 0, -0.4]];
+  // Light ticking over his back and flanks, at fixed places along the trunk (t forward from the rump, a round from the spine).
+  const SPECKS = [[0.9, 0.5], [1.4, 1.1], [1.8, 0.2], [2.2, 1.4], [2.5, 0.8], [2.9, 0.35], [3.2, 1.2], [3.5, 0.6], [3.9, 1.5], [4.1, 0.25], [1.2, 1.7], [3.0, 1.8], [2.0, 0.95], [4.5, 1.0]];
+  const ticking = (H, g) => {
+    const at = (t) => {
+      let i = 0;
+      while (i < BACK.length - 2 && BACK[i + 1][0] < t) i++;
+      const a = BACK[i], b = BACK[i + 1], f = (t - a[0]) / (b[0] - a[0]), m = (j) => (a[j] || 0) + ((b[j] || 0) - (a[j] || 0)) * f;
+      return { hx: m(1), hh: m(2), y: 4.3 - m(5), z: t - 3.0 };
+    };
+    SPECKS.forEach(([t, a], n) => {
+      const w = 0.045 + (n % 3) * 0.02;
+      for (const s of [-1, 1]) {
+        const tt = t + (s > 0 ? 0.35 : 0);
+        const q = at(tt);
+        if (a < 0.6) {
+          const x = s * a * (q.hx - 0.6), y = q.y + q.hh;
+          H.slab(g, [[x - w, y, q.z - w], [x + w, y, q.z - w], [x + w, y, q.z + w], [x - w, y, q.z + w]], [0, 1, 0], 0.012, 1, DOG.speck);
+        } else {
+          const x = s * q.hx, y = q.y + q.hh - 0.6 - (a - 0.6) * 0.9;
+          H.slab(g, [[x, y - w, q.z - w], [x, y - w, q.z + w], [x, y + w, q.z + w], [x, y + w, q.z - w]], [s, 0, 0], 0.012, 1, DOG.speck);
+        }
+      }
+    });
+    return g;
+  };
+  // His Santa hat: the Clankers' own (as poker-statues.js copies it), a bent red cap over a fur band with a pompom.
+  // In its frame the band sits at y 0 and hugs a head 0.4 wide; it is stretched to his skull, his ears out past the cap.
+  const HAT_SPINE = [[0, .1, 0, .37], [0, .26, -.02, .33], [.02, .42, -.05, .26], [.07, .55, -.09, .19], [.16, .62, -.13, .13],
+    [.26, .6, -.16, .09], [.34, .52, -.18, .065], [.39, .42, -.19, .045]];
+  const clankerHat = cached(() => {
+    const M = BL.models, red = hexToRgb("#c8162e"), fold = hexToRgb("#b8122a"), fur = "#f5f0e8", cap = geometry(), sides = 12, rings = [];
+    for (let i = 0; i < HAT_SPINE.length; i++) {
+      const [x, y, z, r] = HAT_SPINE[i], a = HAT_SPINE[Math.max(0, i - 1)], b = HAT_SPINE[Math.min(HAT_SPINE.length - 1, i + 1)];
+      const tx = b[0] - a[0], ty = b[1] - a[1], tl = Math.hypot(tx, ty) || 1, nx = ty / tl, ny = -tx / tl;
+      rings.push(Array.from({ length: sides }, (_, k) => {
+        const t = k * Math.PI * 2 / sides;
+        return pushVert(cap, x + nx * r * Math.cos(t), y + ny * r * Math.cos(t), z + r * Math.sin(t));
+      }));
+    }
+    for (let i = 0; i + 1 < rings.length; i++) for (let k = 0; k < sides; k++) {
+      const q = (k + 1) % sides;
+      face(cap, [rings[i][k], rings[i + 1][k], rings[i + 1][q], rings[i][q]], i % 2 ? red : fold, { emissive: .08 });
+    }
+    const [tx, ty, tz] = HAT_SPINE[HAT_SPINE.length - 1];
+    return merge(cap,
+      lathe({ segments: 14, color: fur, emissive: .1, profile: [[0, -.03], [.34, -.03], [.43, -.02], [.47, .06], [.45, .14], [.36, .17], [.3, .16]] }),
+      M.moved(lathe({ segments: 10, color: fur, emissive: .1, profile: Array.from({ length: 7 }, (_, k) => [Math.sin(Math.PI * k / 6) * .1, -Math.cos(Math.PI * k / 6) * .1]) }), tx + .02, ty - .1, tz));
+  });
+  // Seated on his crown, above his eyes: the band hugs the skull where it begins (1.33 wide, 1.15 deep at y 7.81).
+  const dogHat = () => {
+    const hat = merge(clankerHat()), v = hat.verts, sx = 1.365 / 0.4, sz = 1.185 / 0.4, sy = (sx + sz) / 2;
+    for (let i = 0; i < v.length; i += 3) { v[i] *= sx; v[i + 1] = 7.9 + v[i + 1] * sy; v[i + 2] = 3.57 + v[i + 2] * sz; }
+    return hat;
+  };
   const dogBody = (H) => {
     const { white, shade, patch, ink, iris, collar, gold } = DOG;
-    const g = fore(H, [[0, 1.1, 1.15, 0.45], [1.0, 1.5, 1.5, 0.55], [2.6, 1.3, 1.25, 0.5, 0, -0.2], [4.3, 1.65, 1.8, 0.6, 0, 0.15], [5.7, 1.45, 1.5, 0.55, 0, -0.1], [6.3, 1.0, 1.0, 0.4, 0, -0.4]], white, 4.3, -3.0);
+    const g = fore(H, BACK, white, 4.3, -3.0);
+    ticking(H, g);
     H.loft(g, [[4.6, 1.15, 1.1, 0.45, 0, 2.4], [5.9, 1.05, 1.0, 0.4, 0, 3.0], [6.6, 1.0, 0.95, 0.4, 0, 3.3]], white);
-    H.loft(g, [[6.0, 1.05, 1.0, 0.4, 0, 3.6], [6.5, 1.45, 1.3, 0.55, 0, 3.6], [7.6, 1.45, 1.25, 0.55, 0, 3.6], [8.2, 1.0, 0.95, 0.4, 0, 3.5]], white);
+    H.loft(g, [[6.0, 1.05, 1.0, 0.4, 0, 3.6], [6.5, 1.58, 1.3, 0.58, 0, 3.6], [7.6, 1.48, 1.25, 0.55, 0, 3.6], [8.2, 1.0, 0.95, 0.4, 0, 3.5]], white);
     // The collar, as the island's rescue dogs wear theirs: a thin rounded strap square to the sloping neck,
     // low at the throat and high at the nape, snug on it, with the gold buckle on its side and a ring under the chin.
     const band = H.loft(geometry(), [[-0.17, 1.12, 0.98, 0.43], [-0.12, 1.17, 1.03, 0.45], [0.12, 1.17, 1.03, 0.45], [0.17, 1.12, 0.98, 0.43]], collar);
@@ -209,11 +267,15 @@
       H.slab(g, H.rect(x - 0.16, x + 0.16, 7.2, 7.46, z + 0.06, 0.06), [0, 0, 1], 0.02, 1, iris);
       H.slab(g, H.rect(x - 0.09, x + 0.03, 7.34, 7.44, z + 0.08), [0, 0, 1], 0.01, 1, "#ffffff");
     }
-    return merge(g, neckband, muzzle, jaw, lip, dogEar(H, -1), dogEar(H, 1));
+    return merge(g, neckband, muzzle, jaw, lip, dogEar(H, -1), dogEar(H, 1), dogHat());
   };
-  const dogLeg = (H, rear) => H.loft(geometry(), rear
+  const dogLeg = (H, rear) => {
+    const g = H.loft(geometry(), rear
     ? [[-3.8, 0.5, 0.62, 0.18, 0, 0.15], [-3.45, 0.46, 0.56, 0.16, 0, 0.1], [-2.0, 0.4, 0.45, 0.15, 0, -0.15], [-0.8, 0.62, 0.75, 0.24, 0, -0.05], [0.6, 0.8, 0.95, 0.3]]
     : [[-3.8, 0.5, 0.62, 0.18, 0, 0.15], [-3.45, 0.46, 0.56, 0.16, 0, 0.1], [-1.8, 0.42, 0.48, 0.16], [-0.3, 0.55, 0.62, 0.22], [0.6, 0.7, 0.75, 0.26]], [DOG.shade, DOG.white, DOG.white, DOG.white]);
+    for (const x of [-0.18, 0.18]) H.slab(g, H.rect(x - 0.025, x + 0.025, -3.76, -3.48, 0.775), [0, 0, 1], 0.012, 1, "#a9a49c");
+    return g;
+  };
   const dog = (k) => {
     const H = BL.heroBody, u = k.u * 2.15, h = k.h;
     const node = createNode({ position: { x: 1.45 * h, y: -k.legH, z: 0.1 * h }, geometry: H.scaled(dogBody(H), u) });
@@ -223,8 +285,8 @@
       addChild(node, n);
       return n;
     });
-    const tail = H.loft(geometry(), [[0, 0.3, 0.3, 0.12], [1.2, 0.25, 0.25, 0.1, 0, 0.12], [2.6, 0.16, 0.16, 0.06, 0, 0.4], [3.6, 0.07, 0.07, 0.03, 0, 0.75]], DOG.white);
-    node.tail = createNode({ position: { x: 0, y: 4.9 * u, z: -3.0 * u }, geometry: H.scaled(turn(tail, -(Math.PI / 2 + 0.85), 0, 0, 0, 0, 0), u) });
+    const tail = H.loft(geometry(), [[0, 0.32, 0.32, 0.12], [1.3, 0.26, 0.26, 0.1, 0, 0.12], [2.9, 0.17, 0.17, 0.06, 0, 0.42], [4.1, 0.07, 0.07, 0.03, 0, 0.8]], DOG.white);
+    node.tail = createNode({ position: { x: 0, y: 4.9 * u, z: -3.0 * u }, geometry: H.scaled(turn(tail, -(Math.PI / 2 + 1.1), 0, 0, 0, 0, 0), u) });
     addChild(node, node.tail);
     node.packAt = { y: 6.0 * u, z: -0.6 * u, scale: 0.45 };
     return node;
