@@ -251,10 +251,13 @@
     H.loft(g, [[6.0, 1.05, 1.0, 0.4, 0, 3.6], [6.5, 1.58, 1.3, 0.58, 0, 3.6], [7.6, 1.48, 1.25, 0.55, 0, 3.6], [8.2, 1.0, 0.95, 0.4, 0, 3.5]], white);
     // The collar, as the island's rescue dogs wear theirs: a thin rounded strap square to the sloping neck,
     // low at the throat and high at the nape, snug on it, with the gold buckle on its side and a ring under the chin.
-    const band = H.loft(geometry(), [[-0.17, 1.12, 0.98, 0.43], [-0.12, 1.17, 1.03, 0.45], [0.12, 1.17, 1.03, 0.45], [0.17, 1.12, 0.98, 0.43]], collar);
-    H.slab(band, [[1.17, -0.15, 0.12], [1.17, -0.15, 0.48], [1.17, 0.15, 0.48], [1.17, 0.15, 0.12]], [1, 0, 0], 0.06, 0.7, gold);
-    H.slab(band, [[-0.1, -0.1, 1.03], [0.1, -0.1, 1.03], [0.1, -0.3, 1.0], [-0.1, -0.3, 1.0]], [0, -0.3, 0.95], 0.05, 0.6, gold);
-    const neckband = turn(band, 0.42, 0, 0, 0, 5.3, 2.72);
+    // His neck hardly shows between head and shoulders, so the loop rides outside both: over the top of his
+    // shoulders just behind his head, down his sides, and under his throat.
+    const CW = 1.5, CD = 0.98;
+    const band = H.loft(geometry(), [[-0.15, CW - 0.04, CD - 0.04, 0.41], [-0.1, CW, CD, 0.45], [0.1, CW, CD, 0.45], [0.15, CW - 0.04, CD - 0.04, 0.41]], collar, [false, false]);
+    H.slab(band, [[CW, -0.13, 0.1], [CW, -0.13, 0.42], [CW, 0.13, 0.42], [CW, 0.13, 0.1]], [1, 0, 0], 0.06, 0.7, gold);
+    H.slab(band, [[-0.1, -0.1, CD], [0.1, -0.1, CD], [0.1, -0.3, CD - 0.03], [-0.1, -0.3, CD - 0.03]], [0, -0.3, 0.95], 0.05, 0.6, gold);
+    const neckband = turn(band, 0.55, 0, 0, 0, 5.66, 2.95);
     const muzzle = fore(H, [[0, 0.85, 0.62, 0.28], [1.0, 0.72, 0.52, 0.24, 0, 0.05], [1.4, 0.56, 0.42, 0.18, 0, 0.08], [1.75, 0.32, 0.26, 0.1, 0, 0.1]], [white, white, ink], 6.75, 4.5);
     const jaw = fore(H, [[0, 0.7, 0.24, 0.1], [1.15, 0.5, 0.2, 0.08, 0, 0.03]], white, 6.05, 4.5);
     const lip = fore(H, [[0, 0.82, 0.04, 0.02], [1.2, 0.56, 0.04, 0.02, 0, 0.04]], ink, 6.27, 4.5);
