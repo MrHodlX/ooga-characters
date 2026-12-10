@@ -297,7 +297,7 @@
     return g;
   };
   const dog = (k) => {
-    const H = BL.heroBody, u = k.u * 1.46, h = k.h;
+    const H = BL.heroBody, u = k.u * 1.61, h = k.h;
     const node = createNode({ position: { x: 1.45 * h, y: -k.legH, z: 0.1 * h }, geometry: H.scaled(dogBody(H), u) });
     const front = H.scaled(dogLeg(H, false), u), back = H.scaled(dogLeg(H, true), u);
     node.legs = [[-0.8, 2.2, front], [0.8, 2.2, front], [-0.85, -2.0, back], [0.85, -2.0, back]].map(([x, z, leg]) => {
