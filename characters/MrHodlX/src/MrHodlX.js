@@ -88,12 +88,14 @@
     return stick;
   };
   const CLOTH = ["#1b1b1f", "#222227", "#2a2a30"].map(hexToRgb), LINING = hexToRgb("#0e0e11"), ORANGE = hexToRgb("#f7931a"), LEATHER = hexToRgb("#2a1d14");
+  // Rings [rx, rz, y, dz, lift] from angle `from` to `to` (each a number, or a list of one a ring for an opening
+  // that widens down a coat); `lift` raises the ring's front by that much, for a hem cut higher in front.
   const shell = (g, rings, from, to, n, inward, inset, tint) => {
-    const R = rings.map(([rx, rz, y, dz]) => {
-      const ring = [];
+    const R = rings.map(([rx, rz, y, dz, lift = 0], i) => {
+      const ring = [], a0 = Array.isArray(from) ? from[i] : from, a1 = Array.isArray(to) ? to[i] : to;
       for (let s = 0; s <= n; s++) {
-        const a = from + (to - from) * s / n;
-        ring.push(pushVert(g, Math.cos(a) * (rx - inset), y, Math.sin(a) * (rz - inset) + dz));
+        const a = a0 + (a1 - a0) * s / n;
+        ring.push(pushVert(g, Math.cos(a) * (rx - inset), y + lift * Math.max(0, Math.sin(a)) ** 2, Math.sin(a) * (rz - inset) + dz));
       }
       return ring;
     });
@@ -104,7 +106,7 @@
     return R;
   };
   const both = (g, q, c) => { face(g, q, c); face(g, q.slice().reverse(), c); };
-  const HOOD = [[0.53, 0.41, -0.17, 0], [0.345, 0.345, -0.05, 0], [0.35, 0.35, 0.1, 0], [0.35, 0.35, 0.3, 0],
+  const HOOD = [[0.39, 0.37, -0.14, -0.01], [0.345, 0.345, -0.05, 0], [0.35, 0.35, 0.1, 0], [0.35, 0.35, 0.3, 0],
     [0.33, 0.33, 0.46, -0.005], [0.245, 0.245, 0.6, -0.01], [0.115, 0.115, 0.69, -0.015], [0.02, 0.02, 0.715, -0.015]];
   const hoodGeometry = cached(() => {
     const g = geometry(), open = 0.9, from = Math.PI / 2 + open, to = Math.PI * 2.5 - open, n = 10;
@@ -115,26 +117,37 @@
     shell(g, HOOD.slice(0, -1), from, from + 0.13, 1, false, -0.006, ORANGE);
     shell(g, HOOD.slice(0, -1), to - 0.13, to, 1, false, -0.006, ORANGE);
     shell(g, [HOOD[0], HOOD[0].map((x, i) => i === 2 ? x + 0.035 : x - (i < 2 ? 0.008 : 0))], from, to, n, false, -0.006, ORANGE);
+    // The crown leans forward into a peak over the brow, the front most.
+    const v = g.verts;
+    for (let i = 0; i < v.length; i += 3) {
+      const t = Math.min(1, Math.max(0, (v[i + 1] - 0.25) / 0.465)) ** 2, r = Math.hypot(v[i], v[i + 2]), front = r > 1e-4 ? v[i + 2] / r : 0;
+      v[i + 2] += 0.11 * t * (0.55 + 0.45 * front);
+      v[i + 1] -= 0.035 * t * Math.max(0, front);
+    }
     return g;
   });
   const cloaks = new Map();
   const cloak = (k) => {
     const key = k.h + ":" + k.legH;
     if (!cloaks.has(key)) {
-      const h = k.h, hem = -k.legH + 0.07 * h, g = geometry(), z = 0.01 * h, o = 0.38, from = Math.PI / 2 + o, to = Math.PI * 2.5 - o;
-      const low = [[0.33 * h, 0.3 * h, hem, z], [0.315 * h, 0.285 * h, (hem - 0.17 * h) / 2, z], [0.3 * h, 0.27 * h, -0.17 * h, z], [0.275 * h, 0.24 * h, 0.02 * h, z]];
+      // A hooded robe, closed to the sash and open below it in a widening V, its hem cut higher in front.
+      const h = k.h, hem = -k.legH + 0.07 * h, g = geometry(), z = 0.01 * h, O = [0.72, 0.5, 0.2, 0.06];
+      const from = O.map((o) => Math.PI / 2 + o), to = O.map((o) => Math.PI * 2.5 - o);
+      const low = [[0.33 * h, 0.3 * h, hem, z, 0.09 * h], [0.315 * h, 0.285 * h, (hem - 0.17 * h) / 2, z, 0.04 * h], [0.3 * h, 0.27 * h, -0.17 * h, z], [0.275 * h, 0.24 * h, 0.02 * h, z]];
       const high = [low[3], [0.25 * h, 0.21 * h, 0.1 * h, z]];
       const out = shell(g, low, from, to, 8, false, 0), inn = shell(g, low, from, to, 8, true, 0.012 * h);
       shell(g, high, 0, Math.PI * 2, 8, false, 0);
       for (let p = 0; p < low.length - 1; p++) for (const s of [0, 8]) both(g, [out[p][s], out[p + 1][s], inn[p + 1][s], inn[p][s]], ORANGE);
       for (let s = 0; s < 8; s++) both(g, [out[0][s], out[0][s + 1], inn[0][s + 1], inn[0][s]], ORANGE);
-      shell(g, low, from, from + 0.1, 1, false, -0.005 * h, ORANGE);
-      shell(g, low, to - 0.1, to, 1, false, -0.005 * h, ORANGE);
-      shell(g, [low[0], [low[0][0] * 0.99, low[0][1] * 0.99, hem + 0.05 * h, z]], from, to, 8, false, -0.005 * h, ORANGE);
-      shell(g, [[0.275 * h, 0.24 * h, -0.015 * h, z], [0.272 * h, 0.237 * h, 0.055 * h, z]], 0, Math.PI * 2, 8, false, -0.01 * h, LEATHER);
-      const y = 0.02 * h, f = 0.25 * h + z + 0.008 * h;
-      cloaks.set(key, merge(g, box({ w: 0.085 * h, h: 0.075 * h, d: 0.02 * h, color: "#f7931a", offset: { x: 0, y, z: f } }),
-        box({ w: 0.045 * h, h: 0.035 * h, d: 0.022 * h, color: "#2a1d14", offset: { x: 0, y, z: f + 0.002 * h } })));
+      shell(g, low, from, from.map((a) => a + 0.1), 1, false, -0.005 * h, ORANGE);
+      shell(g, low, to.map((a) => a - 0.1), to, 1, false, -0.005 * h, ORANGE);
+      shell(g, [low[0], [low[0][0] * 0.99, low[0][1] * 0.99, hem + 0.05 * h, z, low[0][4]]], from[0], to[0], 8, false, -0.005 * h, ORANGE);
+      // A wide orange sash, a narrow black belt over it and a black buckle with an orange heart.
+      shell(g, [[0.275 * h, 0.24 * h, -0.04 * h, z], [0.272 * h, 0.237 * h, 0.07 * h, z]], 0, Math.PI * 2, 8, false, -0.01 * h, ORANGE);
+      shell(g, [[0.275 * h, 0.24 * h, 0.0, z], [0.275 * h, 0.24 * h, 0.035 * h, z]], 0, Math.PI * 2, 8, false, -0.016 * h, LEATHER);
+      const y = 0.0175 * h, f = 0.25 * h + z + 0.012 * h;
+      cloaks.set(key, merge(g, box({ w: 0.075 * h, h: 0.06 * h, d: 0.02 * h, color: "#141416", offset: { x: 0, y, z: f } }),
+        box({ w: 0.035 * h, h: 0.025 * h, d: 0.022 * h, color: "#f7931a", offset: { x: 0, y, z: f + 0.002 * h } })));
     }
     return cloaks.get(key);
   };
@@ -157,9 +170,10 @@
     l.fill(0, 3, 0, 1, 0, 5, k.color("#141416"));
     k.parts.legR.geometry = k.parts.legL.geometry = k.vg(l, { x: -2 * k.u, y: -5 * k.u, z: -2.5 * k.u });
   };
-  // The pet: a white pit mix with dark brindle patches round both eyes (the left one up over the brow),
-  // pink half-folded ears, a black nose and a dark green collar with a gold buckle at the back.
-  const DOG = { white: "#f2efe9", shade: "#dcd7ce", patch: "#4b443e", pink: "#e8a2a5", ink: "#151414", iris: "#7a4520", collar: "#1f4a37", gold: "#c9a24a", speck: "#d6c9bc", freckle: "#7d5a5c" };
+  // The pet: a white pit mix with a grey-brown brindle patch over his left eye and brow, only a dark rim like
+  // eyeliner round his right eye, tan ticking, pink half-folded ears, a black nose and a dark green collar with a
+  // gold buckle at the back.
+  const DOG = { white: "#f2efe9", shade: "#dcd7ce", patch: "#76614d", brindle: "#3d3028", rim: "#2a2421", smudge: "#9a8d82", pink: "#e8a2a5", ink: "#151414", iris: "#7a4520", collar: "#1f4a37", gold: "#c9a24a", speck: "#b9a999", spot: "#8c837c", freckle: "#7d5a5c" };
   const turn = (g, rx, ry, rz, tx, ty, tz) => {
     const v = g.verts, cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry), cz = Math.cos(rz), sz = Math.sin(rz);
     for (let i = 0; i < v.length; i += 3) {
@@ -190,7 +204,8 @@
   // The trunk's rings, run forward from the rump: a deep chest and broad shoulders over a tucked waist.
   const BACK = [[0, 1.1, 1.15, 0.45], [1.0, 1.55, 1.5, 0.55], [2.6, 1.32, 1.25, 0.5, 0, -0.2], [4.3, 1.75, 1.85, 0.62, 0, 0.15], [5.7, 1.55, 1.5, 0.58, 0, -0.1], [6.3, 1.05, 1.0, 0.4, 0, -0.4]];
   // Light ticking over his back and flanks, at fixed places along the trunk (t forward from the rump, a round from the spine).
-  const SPECKS = [[0.9, 0.5], [1.4, 1.1], [1.8, 0.2], [2.2, 1.4], [2.5, 0.8], [2.9, 0.35], [3.2, 1.2], [3.5, 0.6], [3.9, 1.5], [4.1, 0.25], [1.2, 1.7], [3.0, 1.8], [2.0, 0.95], [4.5, 1.0]];
+  const SPECKS = [[0.9, 0.5], [1.4, 1.1], [1.8, 0.2], [2.2, 1.4], [2.5, 0.8], [2.9, 0.35], [3.2, 1.2], [3.5, 0.6], [3.9, 1.5], [4.1, 0.25], [1.2, 1.7], [3.0, 1.8], [2.0, 0.95], [4.5, 1.0],
+    [0.6, 1.3], [1.6, 0.6], [2.7, 1.6], [3.4, 0.15], [3.7, 1.0], [4.2, 1.7], [4.8, 0.5], [2.3, 0.1], [1.0, 0.9], [3.3, 1.55]];
   const ticking = (H, g) => {
     const at = (t) => {
       let i = 0;
@@ -199,7 +214,7 @@
       return { hx: m(1), hh: m(2), y: 4.3 - m(5), z: t - 3.0 };
     };
     SPECKS.forEach(([t, a], n) => {
-      const w = 0.045 + (n % 3) * 0.02;
+      const w = 0.06 + (n % 3) * 0.025;
       for (const s of [-1, 1]) {
         const tt = t + (s > 0 ? 0.35 : 0);
         const q = at(tt);
@@ -244,7 +259,7 @@
     return hat;
   };
   const dogBody = (H) => {
-    const { white, shade, patch, ink, iris, collar, gold } = DOG;
+    const { white, shade, patch, brindle, rim, smudge, ink, iris, collar, gold } = DOG;
     const g = fore(H, BACK, white, 4.3, -3.0);
     ticking(H, g);
     H.loft(g, [[4.6, 1.15, 1.1, 0.45, 0, 2.4], [5.9, 1.05, 1.0, 0.4, 0, 3.0], [6.6, 1.0, 0.95, 0.4, 0, 3.3]], white);
@@ -259,10 +274,13 @@
     const jaw = fore(H, [[0, 0.7, 0.24, 0.1], [1.15, 0.5, 0.2, 0.08, 0, 0.03]], white, 6.05, 4.5);
     const lip = fore(H, [[0, 0.82, 0.04, 0.02], [1.2, 0.56, 0.04, 0.02, 0, 0.04]], ink, 6.27, 4.5);
     const z = 4.86;
-    H.slab(g, [[-1.0, 7.0], [-0.3, 6.95], [-0.15, 7.35], [-0.35, 7.7], [-0.85, 7.72], [-1.1, 7.4]].map(([x, y]) => [x, y, z]), [0, 0, 1], 0.03, 1, patch);
-    H.slab(g, [[0.15, 6.95], [0.95, 6.9], [1.3, 7.3], [1.3, 7.95], [0.95, 8.15], [0.4, 7.8], [0.15, 7.4]].map(([x, y]) => [x, y, z]), [0, 0, 1], 0.03, 1, patch);
+    // His left eye's patch, brindled with darker streaks; his right eye has only a faint grey smudge at its outer corner.
+    H.slab(g, [[0.15, 6.95], [0.95, 6.88], [1.32, 7.3], [1.32, 7.95], [0.95, 8.15], [0.4, 7.8], [0.15, 7.4]].map(([x, y]) => [x, y, z]), [0, 0, 1], 0.03, 1, patch);
+    for (const [x, y, l] of [[0.7, 7.7, 0.11], [0.95, 7.78, 0.15], [1.17, 7.6, 0.15], [1.17, 7.12, 0.1], [0.3, 6.98, 0.06]]) H.slab(g, H.rect(x - 0.045, x + 0.045, y - l, y + l, z + 0.02, 0, 0.45), [0, 0, 1], 0.02, 1, brindle);
+    H.slab(g, H.rect(-1.0, -0.72, 7.0, 7.3, z, 0.08), [0, 0, 1], 0.025, 1, smudge);
     for (const s of [-1, 1]) {
       const x = 0.62 * s;
+      H.slab(g, H.rect(x - 0.31, x + 0.31, 7.09, 7.57, z + 0.02, 0.09), [0, 0, 1], 0.025, 1, rim);
       H.slab(g, H.rect(x - 0.24, x + 0.24, 7.16, 7.5, z + 0.03, 0.08), [0, 0, 1], 0.03, 1, ink);
       H.slab(g, H.rect(x - 0.16, x + 0.16, 7.2, 7.46, z + 0.06, 0.06), [0, 0, 1], 0.02, 1, iris);
       H.slab(g, H.rect(x - 0.09, x + 0.03, 7.34, 7.44, z + 0.08), [0, 0, 1], 0.01, 1, "#ffffff");
@@ -274,10 +292,12 @@
     ? [[-3.8, 0.5, 0.62, 0.18, 0, 0.15], [-3.45, 0.46, 0.56, 0.16, 0, 0.1], [-2.0, 0.4, 0.45, 0.15, 0, -0.15], [-0.8, 0.62, 0.75, 0.24, 0, -0.05], [0.6, 0.8, 0.95, 0.3]]
     : [[-3.8, 0.5, 0.62, 0.18, 0, 0.15], [-3.45, 0.46, 0.56, 0.16, 0, 0.1], [-1.8, 0.42, 0.48, 0.16], [-0.3, 0.55, 0.62, 0.22], [0.6, 0.7, 0.75, 0.26]], [DOG.shade, DOG.white, DOG.white, DOG.white]);
     for (const x of [-0.18, 0.18]) H.slab(g, H.rect(x - 0.025, x + 0.025, -3.76, -3.48, 0.775), [0, 0, 1], 0.012, 1, "#a9a49c");
+    // Small dark spots down the front of his forelegs (x, y, the front's z there).
+    if (!rear) for (const [x, y, f] of [[-0.1, -2.6, 0.567], [0.14, -2.2, 0.523], [-0.05, -1.6, 0.49], [0.12, -3.0, 0.611], [0.02, -1.1, 0.513]]) H.slab(g, H.rect(x - 0.04, x + 0.04, y - 0.04, y + 0.04, f), [0, 0, 1], 0.012, 1, DOG.spot);
     return g;
   };
   const dog = (k) => {
-    const H = BL.heroBody, u = k.u * 2.15, h = k.h;
+    const H = BL.heroBody, u = k.u * 1.46, h = k.h;
     const node = createNode({ position: { x: 1.45 * h, y: -k.legH, z: 0.1 * h }, geometry: H.scaled(dogBody(H), u) });
     const front = H.scaled(dogLeg(H, false), u), back = H.scaled(dogLeg(H, true), u);
     node.legs = [[-0.8, 2.2, front], [0.8, 2.2, front], [-0.85, -2.0, back], [0.85, -2.0, back]].map(([x, z, leg]) => {
