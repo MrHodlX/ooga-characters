@@ -116,31 +116,31 @@
     return R;
   };
   const both = (g, q, c) => { face(g, q, c); face(g, q.slice().reverse(), c); };
-  const HOOD = [[0.39, 0.37, -0.14, -0.01], [0.345, 0.345, -0.05, 0], [0.35, 0.35, 0.1, 0], [0.35, 0.35, 0.3, 0],
+  const HOOD = [[0.355, 0.35, -0.14, -0.01], [0.345, 0.345, -0.05, 0], [0.35, 0.35, 0.1, 0], [0.35, 0.35, 0.3, 0],
     [0.33, 0.33, 0.46, -0.005], [0.245, 0.245, 0.6, -0.01], [0.115, 0.115, 0.69, -0.015], [0.02, 0.02, 0.715, -0.015]];
   const hoodGeometry = cached(() => {
     const g=geometry(), n=20;
     const openings=[.86,.91,.98,.98,.93,.77,.54,.23];
     const from=openings.map(a=>Math.PI/2+a), to=openings.map(a=>Math.PI*2.5-a);
-    const outer=shell(g,HOOD,from,to,n,false,0), inner=shell(g,HOOD,from,to,n,true,.013);
+    // One whole piece of cloth: a single shade (the light gives it its planes), no back seam, no pleats.
+    const outer=shell(g,HOOD,from,to,n,false,0,CLOTH[1]), inner=shell(g,HOOD,from,to,n,true,.013);
     for(let row=0;row<HOOD.length-1;row++) for(const end of [0,n]) {
       both(g,[outer[row][end],outer[row+1][end],inner[row+1][end],inner[row][end]],ORANGE);
     }
     for(let j=0;j<n;j++) both(g,[outer[0][j],outer[0][j+1],inner[0][j+1],inner[0][j]],ORANGE);
     for(let row=0;row<HOOD.length;row++) for(let j=0;j<=n;j++) {
       const v=g.verts, u=j/n, a=from[row]+u*(to[row]-from[row]);
-      const fold=(.014*Math.cos(8*Math.PI*u)+.008*Math.cos(14*Math.PI*u))*(1-row/HOOD.length);
       for(const idx of [outer[row][j],inner[row][j]]) {
         const i=idx*3, peak=Math.max(0,(HOOD[row][2]-.25)/.465)**2;
-        v[i]+=fold*Math.cos(a); v[i+2]+=fold*Math.sin(a)+.105*peak*(.55+.45*Math.sin(a));
-        v[i+1]-=.035*peak*Math.max(0,Math.sin(a))+.014*(1-row/HOOD.length)*Math.cos(4*Math.PI*u);
+        v[i+2]+=.105*peak*(.55+.45*Math.sin(a));
+        v[i+1]-=.035*peak*Math.max(0,Math.sin(a))+.008*(1-row/HOOD.length)*Math.cos(4*Math.PI*u);
       }
     }
     const trim=[];
-    for(const j of [0,n/2,n]) for(let row=0;row<HOOD.length-1;row++) {
+    for(const j of [0,n]) for(let row=0;row<HOOD.length-1;row++) {
       const a=3*outer[row][j], b=3*outer[row+1][j], v=g.verts;
       trim.push(BL.models.beam(v[a],v[a+1],v[a+2],v[b],v[b+1],v[b+2],
-        j === n / 2 ? .012 : .021, j === n / 2 ? "#454146" : "#db882f"));
+        .021, "#db882f"));
     }
     return merge(g,...trim);
 
@@ -339,13 +339,18 @@
     const band = H.loft(geometry(), [[-0.15, CW - 0.04, CD - 0.04, 0.41], [-0.1, CW, CD, 0.45], [0.1, CW, CD, 0.45], [0.15, CW - 0.04, CD - 0.04, 0.41]], collar, [false, false]);
     H.slab(band, [[0.17, -0.13, -CD], [-0.17, -0.13, -CD], [-0.17, 0.13, -CD], [0.17, 0.13, -CD]], [0, 0, -1], 0.06, 0.7, gold);
     const neckband = turn(band, 0.55, 0, 0, 0, 5.66, 2.95);
-    // Keep the white, broad cheeks of a pit mix; the dark nose is a shallow
-    // leather pad at the end of the muzzle, with two inset nostrils.
-    const muzzle = fore(H, [[0,.89,.56,.28],[.55,.79,.48,.26],[.94,.61,.40,.20],[1.12,.47,.32,.17]],white,6.76,4.49);
-    const nose = fore(H, [[0,.36,.22,.12],[.11,.40,.22,.13],[.20,.31,.16,.10]],["#382f2f",ink],6.90,5.53);
-    for(const side of [-1,1]) H.slab(nose,H.rect(side*.18-.062,side*.18+.062,6.87,6.95,5.734,.032),[0,0,1],.012,1,"#060607");
-    const jaw = fore(H,[[0,.67,.25,.12],[.91,.48,.18,.10]],DOG.shade,6.23,4.52);
-    const lip = fore(H,[[0,.70,.034,.02],[.89,.48,.034,.02]],"#685a53",6.42,4.55);
+    // A pit mix's snout: from a soft stop under the eyes the bridge slopes gently down to a round leather nose
+    // standing proud at its tip, over black lips, a dark philtrum and a lower jaw set back beneath it.
+    const muzzle = fore(H, [[0,.92,.62,.30],[.6,.84,.56,.28,0,.03],[1.1,.72,.48,.24,0,.08],[1.4,.62,.43,.21,0,.11],[1.6,.52,.36,.17,0,.14]],white,6.52,4.3);
+    for(const side of [-1,1]) for(const [y,z] of [[6.32,5.3],[6.46,5.42],[6.3,5.52],[6.47,5.2]]) H.slab(muzzle,[[side*.705,y-.02,z-.02],[side*.705,y-.02,z+.02],[side*.705,y+.02,z+.02],[side*.705,y+.02,z-.02]],[side,0,0],.008,1,"#a59a90");
+    H.slab(muzzle,H.rect(-.03,.03,6.05,6.33,5.902),[0,0,1],.006,1,"#2a2220");
+    H.slab(muzzle,H.rect(-.2,.2,6.04,6.1,5.902,.03),[0,0,1],.006,1,"#2a2220");
+    const nose = fore(H, [[0,.30,.20,.10],[.15,.37,.23,.12,0,-.01],[.32,.36,.21,.12],[.42,.27,.15,.09,0,.03]],["#3a3132","#211c1d",ink],6.55,5.73);
+    H.slab(nose,H.rect(-.1,.1,6.6,6.645,6.15,.02),[0,0,1],.006,1,"#4a4042");
+    for(const side of [-1,1]) H.slab(nose,H.rect(side*.135-.06,side*.135+.06,6.47,6.55,6.15,.025,side*.35),[0,0,1],.012,1,"#060607");
+    const jaw = fore(H,[[0,.70,.26,.12],[.75,.60,.22,.11],[1.18,.44,.16,.09]],DOG.shade,5.86,4.38);
+    const lip = merge(fore(H,[[0,.925,.02,.01,0,.6],[1.1,.725,.02,.01,0,.54],[1.6,.525,.02,.01,0,.49]],"#2a2220",6.52,4.3),
+      fore(H,[[.75,.55,.025,.015],[1.19,.42,.025,.015]],"#3a2f2b",6.06,4.38));
     const tag = fore(H,[[0,.19,.20,.09],[.055,.19,.20,.09]],gold,5.65,4.06);
     return merge(g,dogHead(),neckband,tag,muzzle,nose,jaw,lip,dogEar(H,-1),dogEar(H,1),dogHat());
   };
