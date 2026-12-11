@@ -5,18 +5,28 @@
   const { hexToRgb } = BL.math;
   const { createNode, addChild } = BL.scene;
   const gasMaskGeometry = cached(() => {
-    const shell = "#3a3d35", trim = "#2a2d27", metal = "#5b6066";
-    const hood = lathe({ profile: [[0.29, -0.06], [0.31, 0.1], [0.31, 0.3], [0.28, 0.46], [0.2, 0.58], [0.08, 0.66], [0, 0.68]], segments: 14, color: shell });
-    const snout = forward(lathe({ profile: [[0.17, 0], [0.16, 0.06], [0.13, 0.13], [0.11, 0.16]], segments: 12, color: shell }), { y: 0.1, z: 0.24 });
-    const filter = forward(lathe({ profile: [[0, 0], [0.12, 0], [0.13, 0.05], [0.1, 0.07], [0, 0.07]], segments: 12, color: metal }), { y: 0.1, z: 0.39 });
-    const lens = (x) => merge(
-      forward(lathe({ profile: [[0.06, 0], [0.09, 0], [0.095, 0.03], [0.06, 0.03]], segments: 12, color: metal }), { x, y: 0.22, z: 0.28 }),
-      forward(lathe({ profile: [[0, 0], [0.065, 0], [0.065, 0.005], [0, 0.005]], segments: 12, color: "#ff3d00", emissive: 1 }), { x, y: 0.22, z: 0.31 })
-    );
-    const tube = (x) => forward(lathe({ profile: [[0.03, 0], [0.038, 0.02], [0.038, 0.11], [0.03, 0.13], [0, 0.13]], segments: 10, color: metal }), { x, y: 0.09, z: 0.2 });
-    const holes = [[0, 0], ...[0, 1, 2, 3, 4, 5].map((i) => [Math.cos(i / 6 * Math.PI * 2) * 0.065, Math.sin(i / 6 * Math.PI * 2) * 0.065])]
-      .map(([hx, hy]) => box({ w: 0.03, h: 0.03, d: 0.008, color: "#0f1113", offset: { x: hx, y: 0.1 + hy, z: 0.463 } }));
-    return merge(hood, snout, filter, ...holes, lens(-0.12), lens(0.12), tube(-0.21), tube(0.21), ring({ r: 0.315, thickness: 0.02, y: 0.4, segments: 14, color: trim }));
+    const rubber = "#303631", edge = "#202722", metal = "#65706e", bronze = "#9c8064";
+    const turned = (profile,color,x,y,z,glow=0) => forward(lathe({profile,segments:16,color,emissive:glow}),{x,y,z});
+    const seal = lathe({profile:[[.275,-.06],[.302,.04],[.308,.21],[.301,.34],[.26,.47],[.17,.59],[0,.65]],segments:18,color:rubber});
+    const pieces = [seal, turned([[.164,0],[.174,.034],[.138,.107],[.122,.15]],edge,0,.10,.235),
+      turned([[.122,0],[.139,.021],[.139,.049],[.123,.069],[0,.069]],metal,0,.10,.39)];
+    for (const z of [.403,.422,.443]) pieces.push(turned([[.13,0],[.141,.003],[.141,.008],[.132,.01]],edge,0,.10,z));
+    for (let i=0;i<7;i++) {
+      const a=(i-1)*Math.PI/3, x = i ? .065 * Math.cos(a) : 0, y = .10 + (i ? .065 * Math.sin(a) : 0);
+      pieces.push(turned([[.021,0],[.021,.004],[.017,.007],[0,.007]],"#171e1c",x,y,.459));
+    }
+    for (const side of [-1,1]) {
+      const x=side*.121;
+      pieces.push(turned([[.091,0],[.106,.009],[.103,.028],[.088,.037]],edge,x,.232,.257),
+        turned([[.092,0],[.096,.009],[.087,.025],[.077,.026]],metal,x,.232,.288),
+        turned([[.079,0],[.075,.010],[.061,.018],[0,.020]],"#d94912",x,.232,.313,.65),
+        turned([[.048,0],[.042,.005],[0,.007]],"#a82c10",x,.232,.331,.37),
+        turned([[.015,0],[0,.003]],"#ffd397",x-.023,.254,.333,.90),
+        turned([[.039,0],[.048,.025],[.046,.075],[.037,.10],[0,.102]],metal,side*.215,.093,.214));
+      for(const dz of [0,.027]) pieces.push(turned([[.045,0],[.051,.005],[.049,.011]],edge,side*.215,.093,.247+dz));
+      pieces.push(turned([[.012,0],[0,.005]],bronze,side*.083,.039,.45));
+    }
+    return merge(...pieces);
   });
   const hockeyStickGeometry = (h) => {
     const u = h / 16, shaft = geometry(), blade = geometry(), shaftRings = [], bladeSections = [];
@@ -101,7 +111,7 @@
     });
     for (let p = 0; p < R.length - 1; p++) for (let s = 0; s < n; s++) {
       const q = [R[p][s], R[p + 1][s], R[p + 1][s + 1], R[p][s + 1]];
-      face(g, inward ? q.reverse() : q, tint || (inward ? LINING : CLOTH[(s + p) % 3]));
+      face(g, inward ? q.reverse() : q, tint || (inward ? LINING : CLOTH[n === 20 ? [1,2,1,0,1][s % 5] : (s + p) % 3]));
     }
     return R;
   };
@@ -109,22 +119,31 @@
   const HOOD = [[0.39, 0.37, -0.14, -0.01], [0.345, 0.345, -0.05, 0], [0.35, 0.35, 0.1, 0], [0.35, 0.35, 0.3, 0],
     [0.33, 0.33, 0.46, -0.005], [0.245, 0.245, 0.6, -0.01], [0.115, 0.115, 0.69, -0.015], [0.02, 0.02, 0.715, -0.015]];
   const hoodGeometry = cached(() => {
-    const g = geometry(), open = 0.9, from = Math.PI / 2 + open, to = Math.PI * 2.5 - open, n = 10;
-    const out = shell(g, HOOD, from, to, n, false, 0), inn = shell(g, HOOD, from, to, n, true, 0.012);
-    for (let p = 0; p < HOOD.length - 1; p++) for (const s of [0, n]) both(g, [out[p][s], out[p + 1][s], inn[p + 1][s], inn[p][s]], LINING);
-    for (let s = 0; s < n; s++) both(g, [out[0][s], out[0][s + 1], inn[0][s + 1], inn[0][s]], ORANGE);
-    for (let p = 0; p < HOOD.length - 2; p++) for (const s of [0, n]) both(g, [out[p][s], out[p + 1][s], inn[p + 1][s], inn[p][s]], ORANGE);
-    shell(g, HOOD.slice(0, -1), from, from + 0.13, 1, false, -0.006, ORANGE);
-    shell(g, HOOD.slice(0, -1), to - 0.13, to, 1, false, -0.006, ORANGE);
-    shell(g, [HOOD[0], HOOD[0].map((x, i) => i === 2 ? x + 0.035 : x - (i < 2 ? 0.008 : 0))], from, to, n, false, -0.006, ORANGE);
-    // The crown leans forward into a peak over the brow, the front most.
-    const v = g.verts;
-    for (let i = 0; i < v.length; i += 3) {
-      const t = Math.min(1, Math.max(0, (v[i + 1] - 0.25) / 0.465)) ** 2, r = Math.hypot(v[i], v[i + 2]), front = r > 1e-4 ? v[i + 2] / r : 0;
-      v[i + 2] += 0.11 * t * (0.55 + 0.45 * front);
-      v[i + 1] -= 0.035 * t * Math.max(0, front);
+    const g=geometry(), n=20;
+    const openings=[.86,.91,.98,.98,.93,.77,.54,.23];
+    const from=openings.map(a=>Math.PI/2+a), to=openings.map(a=>Math.PI*2.5-a);
+    const outer=shell(g,HOOD,from,to,n,false,0), inner=shell(g,HOOD,from,to,n,true,.013);
+    for(let row=0;row<HOOD.length-1;row++) for(const end of [0,n]) {
+      both(g,[outer[row][end],outer[row+1][end],inner[row+1][end],inner[row][end]],ORANGE);
     }
-    return g;
+    for(let j=0;j<n;j++) both(g,[outer[0][j],outer[0][j+1],inner[0][j+1],inner[0][j]],ORANGE);
+    for(let row=0;row<HOOD.length;row++) for(let j=0;j<=n;j++) {
+      const v=g.verts, u=j/n, a=from[row]+u*(to[row]-from[row]);
+      const fold=(.014*Math.cos(8*Math.PI*u)+.008*Math.cos(14*Math.PI*u))*(1-row/HOOD.length);
+      for(const idx of [outer[row][j],inner[row][j]]) {
+        const i=idx*3, peak=Math.max(0,(HOOD[row][2]-.25)/.465)**2;
+        v[i]+=fold*Math.cos(a); v[i+2]+=fold*Math.sin(a)+.105*peak*(.55+.45*Math.sin(a));
+        v[i+1]-=.035*peak*Math.max(0,Math.sin(a))+.014*(1-row/HOOD.length)*Math.cos(4*Math.PI*u);
+      }
+    }
+    const trim=[];
+    for(const j of [0,n/2,n]) for(let row=0;row<HOOD.length-1;row++) {
+      const a=3*outer[row][j], b=3*outer[row+1][j], v=g.verts;
+      trim.push(BL.models.beam(v[a],v[a+1],v[a+2],v[b],v[b+1],v[b+2],
+        j === n / 2 ? .012 : .021, j === n / 2 ? "#454146" : "#db882f"));
+    }
+    return merge(g,...trim);
+
   });
   const cloaks = new Map();
   const cloak = (k) => {
@@ -258,34 +277,77 @@
     for (let i = 0; i < v.length; i += 3) { v[i] *= sx; v[i + 1] = 7.9 + v[i + 1] * sy; v[i + 2] = 3.57 + v[i + 2] * sz; }
     return hat;
   };
+  // The brindle marking is part of the skull surface. Its borders move from the
+  // brow round the left temple to the cheek, on the same rings as the white coat.
+  const skullRings = [
+    // y, half-width, half-depth, centre z, start and end of the brindle arc
+    [6,1.04,1,3.60,.70,.71], [6.47,1.49,1.23,3.60,.78,.79],
+    [6.77,1.56,1.29,3.60,.59,1.21], [7.03,1.54,1.29,3.60,.23,1.65],
+    [7.35,1.50,1.27,3.60,.12,1.89], [7.62,1.43,1.22,3.60,.16,1.97],
+    [7.88,1.29,1.12,3.56,.37,1.88], [8.10,1.10,.99,3.51,.68,1.52],
+    [8.22,.98,.91,3.50,1.04,1.05]
+  ];
+  const coatPoint=(y,a,offset=0)=>{
+    let j=0;
+    while(j<skullRings.length-2 && skullRings[j+1][0]<y) j++;
+    const lo=skullRings[j],hi=skullRings[j+1], t=(y-lo[0])/(hi[0]-lo[0]);
+    const rx=lo[1]+t*(hi[1]-lo[1]), rz=lo[2]+t*(hi[2]-lo[2]), cz=lo[3]+t*(hi[3]-lo[3]);
+    const x=Math.sin(a), z=Math.cos(a), curve=(Math.abs(x)**3.6+Math.abs(z)**3.6)**(-1/3.6);
+    return [x*(rx*curve+offset),y,cz+z*(rz*curve+offset)];
+  };
+  const dogHead = () => {
+    const g=geometry(), white=hexToRgb(DOG.white), warm=hexToRgb(DOG.patch), dark=hexToRgb("#59483d");
+    const rows=skullRings.map(([y,,,,left,right])=>{
+      const ring=[];
+      for(const [a,b,n] of [[-Math.PI,left,14],[left,right,12],[right,Math.PI,6]]) {
+        for(let i=0;i<n;i++) ring.push(pushVert(g,...coatPoint(y,a+(b-a)*i/n)));
+      }
+      return ring;
+    });
+    for(let j=0;j<rows.length-1;j++) for(let i=0;i<rows[j].length;i++){
+      const k=(i+1)%rows[j].length, inPatch=j>0 && i>=14 && i<26;
+      const streak=(i===17+(j>>1) || i===22+(j>>1)) && j>1 && j<7;
+      face(g,[rows[j][i],rows[j][k],rows[j+1][k],rows[j+1][i]],inPatch?(streak?dark:warm):white);
+    }
+    face(g,rows[0].slice().reverse(),white); face(g,rows.at(-1),white);
+    // The almond rim, iris and catchlight follow the slope of each eye socket.
+    const oval=(a,y,width,height,offset,color)=>{
+      const ids=[];
+      for(let i=0;i<12;i++){
+        const t=i*Math.PI/6;
+        ids.push(pushVert(g,...coatPoint(y+height*Math.sin(t),a+width*Math.cos(t),offset)));
+      }
+      const center=pushVert(g,...coatPoint(y,a,offset+.009)), ink=hexToRgb(color);
+      for(let i=0;i<ids.length;i++) face(g,[center,ids[i],ids[(i+1)%ids.length]],ink);
+    };
+    for(const side of [-1,1]) {
+      const a=.45*side;
+      oval(a,7.34,.205,.204,.022,DOG.rim); oval(a,7.34,.165,.148,.047,DOG.ink);
+      oval(a,7.34,.11,.127,.06,DOG.iris); oval(a,7.34,.05,.096,.075,DOG.ink);
+      oval(a-.038,7.40,.027,.036,.086,"#fff8ed");
+    }
+    return g;
+  };
   const dogBody = (H) => {
-    const { white, shade, patch, brindle, rim, smudge, ink, iris, collar, gold } = DOG;
+    const { white, ink, collar, gold } = DOG;
     const g = fore(H, BACK, white, 4.3, -3.0);
     ticking(H, g);
     H.loft(g, [[4.6, 1.15, 1.1, 0.45, 0, 2.4], [5.9, 1.05, 1.0, 0.4, 0, 3.0], [6.6, 1.0, 0.95, 0.4, 0, 3.3]], white);
-    H.loft(g, [[6.0, 1.05, 1.0, 0.4, 0, 3.6], [6.5, 1.58, 1.3, 0.58, 0, 3.6], [7.6, 1.48, 1.25, 0.55, 0, 3.6], [8.2, 1.0, 0.95, 0.4, 0, 3.5]], white);
     // The collar, as the island's rescue dogs wear theirs: a thin rounded strap square to the sloping neck,
     // low at the throat and high at the nape, snug round it, with the gold buckle at the back of his neck.
     const CW = 1.14, CD = 0.98;
     const band = H.loft(geometry(), [[-0.15, CW - 0.04, CD - 0.04, 0.41], [-0.1, CW, CD, 0.45], [0.1, CW, CD, 0.45], [0.15, CW - 0.04, CD - 0.04, 0.41]], collar, [false, false]);
     H.slab(band, [[0.17, -0.13, -CD], [-0.17, -0.13, -CD], [-0.17, 0.13, -CD], [0.17, 0.13, -CD]], [0, 0, -1], 0.06, 0.7, gold);
     const neckband = turn(band, 0.55, 0, 0, 0, 5.66, 2.95);
-    const muzzle = fore(H, [[0, 0.85, 0.62, 0.28], [1.0, 0.72, 0.52, 0.24, 0, 0.05], [1.4, 0.56, 0.42, 0.18, 0, 0.08], [1.75, 0.32, 0.26, 0.1, 0, 0.1]], [white, white, ink], 6.75, 4.5);
-    const jaw = fore(H, [[0, 0.7, 0.24, 0.1], [1.15, 0.5, 0.2, 0.08, 0, 0.03]], white, 6.05, 4.5);
-    const lip = fore(H, [[0, 0.82, 0.04, 0.02], [1.2, 0.56, 0.04, 0.02, 0, 0.04]], ink, 6.27, 4.5);
-    const z = 4.86;
-    // His left eye's patch, brindled with darker streaks; his right eye has only a faint grey smudge at its outer corner.
-    H.slab(g, [[0.15, 6.95], [0.95, 6.88], [1.32, 7.3], [1.32, 7.95], [0.95, 8.15], [0.4, 7.8], [0.15, 7.4]].map(([x, y]) => [x, y, z]), [0, 0, 1], 0.03, 1, patch);
-    for (const [x, y, l] of [[0.7, 7.7, 0.11], [0.95, 7.78, 0.15], [1.17, 7.6, 0.15], [1.17, 7.12, 0.1], [0.3, 6.98, 0.06]]) H.slab(g, H.rect(x - 0.045, x + 0.045, y - l, y + l, z + 0.02, 0, 0.45), [0, 0, 1], 0.02, 1, brindle);
-    H.slab(g, H.rect(-1.0, -0.72, 7.0, 7.3, z, 0.08), [0, 0, 1], 0.025, 1, smudge);
-    for (const s of [-1, 1]) {
-      const x = 0.62 * s;
-      H.slab(g, H.rect(x - 0.31, x + 0.31, 7.09, 7.57, z + 0.02, 0.09), [0, 0, 1], 0.025, 1, rim);
-      H.slab(g, H.rect(x - 0.24, x + 0.24, 7.16, 7.5, z + 0.03, 0.08), [0, 0, 1], 0.03, 1, ink);
-      H.slab(g, H.rect(x - 0.16, x + 0.16, 7.2, 7.46, z + 0.06, 0.06), [0, 0, 1], 0.02, 1, iris);
-      H.slab(g, H.rect(x - 0.09, x + 0.03, 7.34, 7.44, z + 0.08), [0, 0, 1], 0.01, 1, "#ffffff");
-    }
-    return merge(g, neckband, muzzle, jaw, lip, dogEar(H, -1), dogEar(H, 1), dogHat());
+    // Keep the white, broad cheeks of a pit mix; the dark nose is a shallow
+    // leather pad at the end of the muzzle, with two inset nostrils.
+    const muzzle = fore(H, [[0,.89,.56,.28],[.55,.79,.48,.26],[.94,.61,.40,.20],[1.12,.47,.32,.17]],white,6.76,4.49);
+    const nose = fore(H, [[0,.36,.22,.12],[.11,.40,.22,.13],[.20,.31,.16,.10]],["#382f2f",ink],6.90,5.53);
+    for(const side of [-1,1]) H.slab(nose,H.rect(side*.18-.062,side*.18+.062,6.87,6.95,5.734,.032),[0,0,1],.012,1,"#060607");
+    const jaw = fore(H,[[0,.67,.25,.12],[.91,.48,.18,.10]],DOG.shade,6.23,4.52);
+    const lip = fore(H,[[0,.70,.034,.02],[.89,.48,.034,.02]],"#685a53",6.42,4.55);
+    const tag = fore(H,[[0,.19,.20,.09],[.055,.19,.20,.09]],gold,5.65,4.06);
+    return merge(g,dogHead(),neckband,tag,muzzle,nose,jaw,lip,dogEar(H,-1),dogEar(H,1),dogHat());
   };
   const dogLeg = (H, rear) => {
     const g = H.loft(geometry(), rear
@@ -321,6 +383,9 @@
       headgear(k) {
         const h = k.h;
         addChild(k.parts.head, createNode({ scale: { x: h, y: h, z: h }, geometry: gasMaskGeometry() }));
+      },
+      hatNodes(k) {
+        const h = k.h;
         addChild(k.parts.head, createNode({ scale: { x: h, y: h, z: h }, geometry: hoodGeometry() }));
       },
       torso(k, v) { v.fill(0, 8, 0, 7, 0, 5, k.color("#222227")); },
