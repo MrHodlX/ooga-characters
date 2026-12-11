@@ -116,28 +116,32 @@
     return R;
   };
   const both = (g, q, c) => { face(g, q, c); face(g, q.slice().reverse(), c); };
-  const HOOD = [[0.355, 0.35, -0.14, -0.01], [0.345, 0.345, -0.05, 0], [0.35, 0.35, 0.1, 0], [0.35, 0.35, 0.3, 0],
-    [0.33, 0.33, 0.46, -0.005], [0.245, 0.245, 0.6, -0.01], [0.115, 0.115, 0.69, -0.015], [0.02, 0.02, 0.715, -0.015]];
+  // Below the brow the hood hangs straight; above it the crown is a round dome (half an ellipse, `HOOD_DOME` tall, a
+  // little clear of the respirator's seal) with no peak, and the face opening closes over the brow in a round arch
+  // (`HOOD_ARCH` tall, 0.29 wide each side) rather than a point. A ring's opening is its half-angle either side of the front.
+  const HOOD_DOME = 0.385, HOOD_ARCH = 0.32;
+  const HOOD = [[0.355, 0.35, -0.14, -0.01], [0.345, 0.345, -0.05, 0], [0.35, 0.35, 0.1, 0]], HOOD_OPEN = [0.86, 0.91, 0.98];
+  for (const deg of [0, 10, 20, 30, 40, 50, 60, 70, 80, 87]) {
+    const t = deg * Math.PI / 180, y = 0.3 + HOOD_DOME * Math.sin(t), r = 0.35 * Math.cos(t);
+    HOOD.push([r, r, y, 0]);
+    HOOD_OPEN.push(Math.asin(Math.min(1, 0.29 * Math.sqrt(Math.max(0, 1 - ((y - 0.3) / HOOD_ARCH) ** 2)) / r)));
+  }
   const hoodGeometry = cached(() => {
-    const g=geometry(), n=20;
-    const openings=[.86,.91,.98,.98,.93,.77,.54,.23];
-    const from=openings.map(a=>Math.PI/2+a), to=openings.map(a=>Math.PI*2.5-a);
+    const g=geometry(), n=20, top=HOOD.length-1;
+    const from=HOOD_OPEN.map(a=>Math.PI/2+a), to=HOOD_OPEN.map(a=>Math.PI*2.5-a);
     // One whole piece of cloth: a single shade (the light gives it its planes), no back seam, no pleats.
     const outer=shell(g,HOOD,from,to,n,false,0,CLOTH[1]), inner=shell(g,HOOD,from,to,n,true,.013);
-    for(let row=0;row<HOOD.length-1;row++) for(const end of [0,n]) {
+    // The opening's cut edges stop where the arch closes; above it the rings run all the way round.
+    for(let row=0;row<top;row++) if(HOOD_OPEN[row]>0) for(const end of [0,n]) {
       both(g,[outer[row][end],outer[row+1][end],inner[row+1][end],inner[row][end]],ORANGE);
     }
     for(let j=0;j<n;j++) both(g,[outer[0][j],outer[0][j+1],inner[0][j+1],inner[0][j]],ORANGE);
+    face(g,outer[top].slice(0,n).reverse(),CLOTH[1]);
     for(let row=0;row<HOOD.length;row++) for(let j=0;j<=n;j++) {
-      const v=g.verts, u=j/n, a=from[row]+u*(to[row]-from[row]);
-      for(const idx of [outer[row][j],inner[row][j]]) {
-        const i=idx*3, peak=Math.max(0,(HOOD[row][2]-.25)/.465)**2;
-        v[i+2]+=.105*peak*(.55+.45*Math.sin(a));
-        v[i+1]-=.035*peak*Math.max(0,Math.sin(a))+.008*(1-row/HOOD.length)*Math.cos(4*Math.PI*u);
-      }
+      for(const idx of [outer[row][j],inner[row][j]]) g.verts[idx*3+1]-=.008*(1-row/HOOD.length)*Math.cos(4*Math.PI*j/n);
     }
     const trim=[];
-    for(const j of [0,n]) for(let row=0;row<HOOD.length-1;row++) {
+    for(const j of [0,n]) for(let row=0;row<top;row++) if(HOOD_OPEN[row]>0) {
       const a=3*outer[row][j], b=3*outer[row+1][j], v=g.verts;
       trim.push(BL.models.beam(v[a],v[a+1],v[a+2],v[b],v[b+1],v[b+2],
         .021, "#db882f"));
