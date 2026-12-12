@@ -79,11 +79,11 @@
     shaft(2.08,.79,.51,0,black,black);
     shaft(2.16,.79,.51,0,orange,amber);
     const graphite="#292e31",side="#171c1f";
-    shaft(15.2,.79,.51,0,graphite,side);
+    shaft(13.2,.79,.51,0,graphite,side);
     const blade=(t,c=graphite,e=side,a=0,wrap=0)=>{
       const l=Math.min(1,t/.4),toe=Math.sqrt(Math.max(.01,1-(Math.max(0,t-.78)/.22)**2));
       const dx=8.5*(4*t-3*t*t),dy=8.4*(1-t)**2,n=Math.hypot(dx,dy);
-      cut(-8.5*t*t*(2-t),18-2.8*(1-t)**3,1.15*t*t*(3-2*t),dy/n,dx/n,
+      cut(-8.5*t*t*(2-t),16-2.8*(1-t)**3,1.15*t*t*(3-2*t),dy/n,dx/n,
         (.79+.86*l*l*(3-2*l)+wrap)*toe,(.51-.1*t+wrap)*toe,a,c,e);
     };
     for(let i=1;i<=9;i++)blade(i*.035);
@@ -97,7 +97,7 @@
     for(const t of [.84,.89,.93,.96,.98,.995,1])blade(t);
     face(g,prev.reverse(),hexToRgb(side));
     g.stoneAxe=true;
-    g.weaponLength=20*u;
+    g.weaponLength=18*u;
     return g;
   };
   const hoodGeometry=cached(()=>{
@@ -226,14 +226,12 @@
     const boot=geometry(),w=slim?(lean ? .85 : big?1.31:1.08):(lean?1.1:big||wide?1.96:1.61);
     const d=slim?(lean ? .9 : big?1.51:1.25):(lean?1.34:big?2.21:wide?2.14:1.8);
     H.loft(boot,[[-2.59,0],[-2.67,.09],[-2.81,.09],[-2.88,.05],[-3.3,0],[-4.07,-.04],[-4.2,-.12]]
-      .map(([y,r])=>[y,w+r,d+r,.42]),[black,strap,amber,"#1b1b20","#1b1b20",black]);
+      .map(([y,r])=>[y,w+r,d+r,.42,0,-.2]),[black,strap,amber,"#1b1b20","#1b1b20",black]);
     for(const a of [0,1,2]){
       const y=-3.83+a*.36;
-      H.slab(boot,H.rect(-w*.72,w*.72,y-.096,y+.096,d+.04,.035,.038),[0,0,1],.055,.92,strap,black);
+      H.slab(boot,H.rect(-w*.72,w*.72,y-.096,y+.096,d-.16,.035,.038),[0,0,1],.055,.92,strap,black);
     }
-    H.slab(boot,H.rect(.31*w,.65*w,-3.55,-3.38,d+.095,.03),[0,0,1],.035,.9,"#867362");
-    const toe=slim?2.75:lean?2.911:3.55,tw=slim ? .78 : lean ? .84 : 1.2;
-    H.slab(boot,H.rect(-tw,tw,-4.57,slim?-4.18:-3.96,toe-.008,.11),[0,0,1],.048,.93,"#292a2f",black);
+    H.slab(boot,H.rect(.31*w,.65*w,-3.55,-3.38,d-.105,.03),[0,0,1],.035,.9,"#867362");
     H.scaled(cuff,k.u);
     H.scaled(boot,k.u);
     for(const side of ["R","L"]){
@@ -408,7 +406,7 @@
   };
   const dog = (k) => {
     const H = BL.heroBody, u = k.u * 1.61, h = k.h;
-    const node = createNode({ position: { x: 1.45 * h, y: -k.legH, z: 0.1 * h }, geometry: H.scaled(dogBody(H), u) });
+    const node = createNode({ position: { x: 1.45 * h, y: -k.legH, z: -0.2 * h }, geometry: H.scaled(dogBody(H), u) });
     const front = H.scaled(dogLeg(H, false), u), back = H.scaled(dogLeg(H, true), u);
     node.legs = [[-0.8, 2.2, front], [0.8, 2.2, front], [-0.85, -2.0, back], [0.85, -2.0, back]].map(([x, z, leg]) => {
       const n = createNode({ position: { x: x * u, y: 3.8 * u, z: z * u }, geometry: leg });
