@@ -37,6 +37,11 @@
       for(const j of [-1,0,1])pad(b,.086+.016*j,.315,j?.052:.066,.006,.006,steel);
       disc(s*.231,.274,.217,[[.014,0],[.014,.013],[.01,.018],[0,.018]],brass,8);
     }
+    for(const side of [-1,1]){
+      for(const a of [-.65,.65,2.49,3.79]){
+        disc(.123*side+.092*Math.cos(a),.245+.092*Math.sin(a),.318,[[.006,0],[.005,.004],[0,.004]],brass,6);
+      }
+    }
     const hub=(z,p,c)=>disc(0,.096,z,p,c,20);
     hub(.239,[[.153,0],[.162,.058],[.127,.116],[.128,.175]],edge);
     hub(.363,[[.125,0],[.138,.011],[.138,.076],[.125,.088],[0,.088]],steel);
@@ -79,6 +84,13 @@
     shaft(2.08,.79,.51,0,black,black);
     shaft(2.16,.79,.51,0,orange,amber);
     const graphite="#292e31",side="#171c1f";
+    shaft(2.32,.79,.51,.09,side,side);
+    for(const y of [2.47,2.74,3.01]){
+      shaft(y,.79,.51,.09,graphite,side);
+      shaft(y+.08,.79,.51,.09,amber,side);
+    }
+    shaft(12.62,.79,.51,0,graphite,side);
+    shaft(12.74,.79,.51,0,orange,amber);
     shaft(13.2,.79,.51,0,graphite,side);
     const blade=(t,c=graphite,e=side,a=0,wrap=0)=>{
       const l=Math.min(1,t/.4),toe=Math.sqrt(Math.max(.01,1-(Math.max(0,t-.78)/.22)**2));
@@ -101,50 +113,107 @@
     return g;
   };
   const hoodGeometry=cached(()=>{
-    const g=geometry(),n=22,rows=[],rim=hexToRgb(orange),cloth=hexToRgb(coal),lining=hexToRgb(black);
-    const row=(y,r,w,z=0,t=0)=>{
-      const a=Math.asin(w/r),ids=[];
+    const g=geometry(),n=24,rows=[],rim=hexToRgb(orange),cloth=hexToRgb(coal),lining=hexToRgb(black);
+    const row=(y,r,w,front,back,fall=0,t=0)=>{
+      const gap=Math.asin(w/r),outer=[],inner=[],lip=[];
       for(let i=0;i<=n;i++){
-        const q=Math.PI/2+a+(Math.PI*2-2*a)*i/n;
-        ids.push([r*Math.cos(q),y,z+r*Math.sin(q)]);
+        const a=gap+(2*Math.PI-2*gap)*i/n,side=Math.sin(a),f=Math.cos(a);
+        const drape=Math.max(0,1-Math.abs(y-.15)/.47);
+        const tuck=side*side*(fall*Math.cos(6*a)*.26+.009*drape*Math.min(0,f)*Math.cos(12*a+2*y*side));
+        const x=(r+tuck)*side,z=f*((f>0?front:back)+tuck),h=y-fall*(.52*side*side+Math.max(0,-f));
+        outer.push(pushVert(g,x,h,z));
+        inner.push(pushVert(g,x-.014*side,h-.004,z-.014*f));
+        if(!i||i===n)lip.push(pushVert(g,x-(i?-1:1)*.018*Math.cos(t),h-.018*Math.sin(t),z+.009));
       }
-      const inner=ids.map(([x,y,d])=>[x*(1-.012/r),y,z+(d-z)*(1-.012/r)]);
-      const lip=[0,n].map(i=>{
-        const [x,y,d]=ids[i],s=i?1:-1;
-        return [x-s*.018*Math.cos(t),y-.018*Math.sin(t),d+.012];
-      });
-      rows.push({ids:ids.map(p=>pushVert(g,...p)),inner:inner.map(p=>pushVert(g,...p)),lip:lip.map(p=>pushVert(g,...p))});
+      rows.push({outer,inner,lip});
     };
-    row(-.14,.355,.27,-.01);
-    row(-.05,.345,.276);
-    row(.1,.35,.289);
-    for(let i=0;i<=10;i++){
-      const t=i*Math.PI/20,y=.32*Math.sin(t);
-      row(.3+y,.35*Math.sqrt(1-(y/.385)**2),i===10?0:.29*Math.cos(t),0,t);
+    row(-.114,.371,.163,.259,.333,.048);
+    row(-.095,.379,.179,.271,.352,.041);
+    row(-.044,.346,.228,.315,.343,.019);
+    row(.028,.325,.268,.341,.334,.015);
+    row(.115,.327,.291,.359,.348,.009);
+    row(.224,.334,.293,.362,.368);
+    row(.319,.333,.29,.371,.376);
+    for(let i=1;i<=9;i++){
+      const t=i*Math.PI/18,u=Math.sin(t);
+      row(.319+.213*u,.333-.047*u*u,i===9?0:.29*Math.cos(t),.371-.082*u*u,.376-.054*u*u,0,t);
     }
-    const end=rows.length-1;
-    for(const deg of [64,72,80,87]){
-      const t=deg*Math.PI/180;
-      row(.3+.385*Math.sin(t),.35*Math.cos(t),0);
-    }
+    const brow=rows.length-1;
+    for(const [y,r,z] of [[.576,.257,.257],[.618,.213,.217],[.652,.156,.159],[.673,.093,.096],[.68,.043,.044]])
+      row(y,r,0,z,z+.029);
     const bind=q=>{face(g,q,rim);face(g,q.slice().reverse(),rim)};
     for(let i=1;i<rows.length;i++){
       const a=rows[i-1],b=rows[i];
       for(let j=0;j<n;j++){
-        face(g,[a.ids[j],b.ids[j],b.ids[j+1],a.ids[j+1]],cloth);
-        face(g,[a.inner[j+1],b.inner[j+1],b.inner[j],a.inner[j]],lining);
-        if(i===1)bind([a.ids[j],a.ids[j+1],a.inner[j+1],a.inner[j]]);
+        face(g,[a.outer[j],a.outer[j+1],b.outer[j+1],b.outer[j]],i===1?hexToRgb("#19191e"):i<11&&(j===8||j===15)?hexToRgb("#202026"):cloth);
+        face(g,[a.inner[j],b.inner[j],b.inner[j+1],a.inner[j+1]],lining);
       }
-      if(i<=end)for(const s of [0,1]){
-        const j=s*n;
-        bind([a.ids[j],b.ids[j],b.lip[s],a.lip[s]]);
-        bind([a.lip[s],b.lip[s],b.inner[j],a.inner[j]]);
+      if(i<=brow)for(const side of [0,1]){
+        const j=side*n;
+        bind([a.outer[j],b.outer[j],b.lip[side],a.lip[side]]);
+        bind([a.lip[side],b.lip[side],b.inner[j],a.inner[j]]);
       }
     }
-    face(g,rows.at(-1).ids.slice(0,n).reverse(),cloth);
-    face(g,rows.at(-1).inner.slice(0,n),lining);
+    const hem=rows[0],top=rows.at(-1);
+    const returnEdge=hem.inner.map(j=>pushVert(g,.53*g.verts[3*j],-.065,.49*g.verts[3*j+2]));
+    for(let j=0;j<n;j++)face(g,[hem.inner[j],returnEdge[j],returnEdge[j+1],hem.inner[j+1]],lining);
+    for(let j=0;j<n;j++)face(g,[hem.outer[j],hem.inner[j],hem.inner[j+1],hem.outer[j+1]],lining);
+    face(g,top.outer.slice(0,n).reverse(),cloth);
+    face(g,top.inner.slice(0,n),lining);
     return g;
   });
+  const cowl=(g,T,strip)=>{
+    const shoulder=T.top/16,shift=shoulder-.528125;
+    const lift=y=>y+shift*Math.max(0,Math.min(1,(.64-y)/.16));
+    const unit=([x,y,z])=>[16*x,16*lift(y),16*z];
+    const band=(width,depth,rear,y,frontDrop,backDrop,fold=0)=>{
+      const ring=[];
+      for(let i=0;i<32;i++){
+        const a=i*Math.PI/16,f=Math.cos(a),s=Math.sin(a),b=Math.max(0,-f);
+        const tuck=fold*(.55*Math.cos(6*a)+.45*Math.cos(10*a))*s*s;
+        const h=y-frontDrop*Math.max(0,f)**3-backDrop*b**3+tuck;
+        ring.push(unit([(width+tuck)*s,h,f*((f>0?depth:rear)+tuck)]));
+      }
+      return ring;
+    };
+    const mantle=[
+      band(.235,.159,.136,.406,.041,.104),
+      band(.378,.193,.236,.449,.071,.186,.012),
+      band(.422,.212,.287,.466,.064,.188,.009),
+      band(.431,.221,.295,.49,.066,.174,.008),
+      band(.384,.247,.306,.522,.068,.132,.014),
+      band(.35,.248,.289,.534,.06,.105,.008),
+      band(.363,.252,.313,.549,.06,.083,.011),
+      band(.346,.261,.33,.57,.06,.068,.007),
+      band(.301,.244,.292,.584,.052,.049),
+      band(.256,.21,.252,.56,.04,.044),
+      band(.217,.184,.202,.492,.022,.017)
+    ];
+    const cloth=[black,"#19191e","#39393f","#29292f",coal,"#17171c","#303036","#28282e","#39393e","#19191e"];
+    const edging=[.26,.6].map(t=>mantle[2].map((p,j)=>
+      p.map((v,k)=>v+(mantle[3][j][k]-v)*t)));
+    strip([...mantle.slice(0,3),...edging,...mantle.slice(3)],(i,j)=>
+      i===4&&j>=7&&j<25?(j===7||j===24?amber:orange):cloth[i<=3?i-1:i<=5?2:i-3]);
+    const neck=[
+      band(.142,.117,.105,.338,0,0),band(.21,.156,.19,.378,0,0),band(.256,.224,.246,.478,.029,0),
+      band(.27,.232,.258,.516,.027,0),band(.262,.23,.26,.577,.016,0),
+      band(.221,.201,.225,.644,0,0),band(.144,.13,.15,.691,0,0)
+    ];
+    strip(neck,i=>i===4?"#1e1e24":black);
+    face(g,neck[0].map(p=>pushVert(g,...p)),hexToRgb(black));
+    face(g,neck.at(-1).map(p=>pushVert(g,...p)).reverse(),hexToRgb(black));
+    for(const side of [-1,1]){
+      const seam=[[.012,.142,.155],[.034,.213,.165],[.073,.293,.19],[.115,.371,.206],
+        [.136,.408,.232],[.154,.442,.252],[.17,.459,.256],[.194,.487,.253],[.213,.518,.229]];
+      const panels=seam.map(([x,y,z])=>{
+        const depth=Math.max(z,T.front(y*16)/16+.016);
+        const points=[[-.014,-.108],[-.025,-.022],[-.009,.005],[.009,.005],[.013,.001],[.055,-.015],[.08,-.053],[.067,-.147]];
+        const line=points.map(([dx,dz])=>unit([side*(x+dx),y,depth+dz]));
+        return side>0?line:line.reverse();
+      });
+      strip(panels,(_,j)=>[black,black,orange,amber,"#34343b",black,"#19191e"][side>0?j:6-j],true);
+    }
+  };
   const cloak=k=>{
     const H=BL.heroBody,T=H.trunk(k.traits.slim,k.traits.bodyShape),g=geometry();
     const waist=Math.max(.17,T.belt-.55),top=waist+1.78,hem=-k.legH/k.u+.6;
@@ -178,21 +247,23 @@
       const x=.19+1.48*((y-top)/(T.top-top))**2;
       return [-x-.15,-x,-.063,.063,x,x+.15].map(a=>T.lift([a,y,T.front(y)],[0,0,1],.165));
     });
-    strip(lapel,(_,j)=>[black,"#2b2b30",orange,"#25252b",black][j],true);
+    strip(lapel,(_,j)=>[black,"#25252b",black,"#25252b",black][j],true);
+    cowl(g,T,strip);
     const [w,d,hipCut,cz]=T.ring(T.low);
     const tails=[[hem,1,0],[hem+.11,1,.01],[hem+.34,1,.045],[hem+.43,1,.06],[-3.25,.49,.45],[-1.6,.21,.74],[T.low,.07,.9],[waist+.22,0,1]];
     strip(tails.map(([y,f,t])=>{
       const x=w+.225+.7*(1-t),z=d+.25+.86*(1-t),cut=.74+.26*(1-t)+Math.max(0,hipCut-.74)*t;
       const v=.06+f*(x-cut-.47),rise=1.36*f;
       const side=[[v,y+rise,z],[v+.18,y+rise*.97,z],[v+.27,y+rise*.96,z],[x-cut,y+rise*.71,z],
-        [x,y+rise*.32,z-cut],[x,y,cut-z],[x-cut,y,-z]];
+        [x,y+rise*.32,z-cut],[x,y,cut-z],[x-cut,y,-z],[.63*(x-cut),y+.08*f,-z-.09*f],
+        [.48*(x-cut),y+.09*f,-z+.08*f],[.28*(x-cut),y+.05*f,-z-.04*f]];
       return [...side,...side.slice().reverse().map(([a,b,c])=>[-a,b,c])].map(([a,b,c])=>[a,b,c+cz]);
     }),(i,j)=>{
-      const s=Math.min(j,12-j);
+      const s=Math.min(j,18-j);
       if(i===1)return amber;
       if(i===2||s===0)return orange;
       if(i===3||s===1)return black;
-      return s===3||s===5?"#1b1b20":coal;
+      return s===3||s===5||s===7?"#1b1b20":coal;
     },true);
     const sash=levels(waist,top,[waist+.12,waist+.75,waist+.87,top-.14]);
     strip([wrap(waist,.09),...sash.map(y=>wrap(y,y===waist||y===top ? .32 : .43)),wrap(top,.09)],i=>{
@@ -205,6 +276,7 @@
     fold([[.92,-.14],[1.48,-.1],[1.26,-1.87],[.94,-1.63],[.67,-1.72]],0,.16,"#e47a10");
     fold([[1.25,.12],[1.92,.18],[2.53,-1.36],[1.94,-1.6]],0,.18,orange);
     fold([[.64,.36],[1.72,.52],[2.02,-.25],[.86,-.53]],.13,.24,orange);
+    fold([[1.29,-.17],[1.49,-.18],[1.19,-1.69],[1.04,-1.66]],.155,.031,"#ffab37");
     fold([[.96,.51],[1.37,.55],[1.74,-.47],[1.32,-.51]],.37,.08,"#ffae40");
     return H.scaled(g,k.u);
   };
@@ -223,6 +295,10 @@
     const x=(slim ? .82 : 1.46)*(lean ? .76 : big ? 1.06 : 1),z=x+.07,strap="#35363d";
     const cuff=H.loft(geometry(),[[-2.54,.04],[-2.67,.16],[-2.8,.16],[-3.16,.12],[-3.57,.13],[-3.69,.05]]
       .map(([y,d])=>[y-(slim ? .36 : 0),x+d,z+d,.42]),[black,amber,orange,black,strap]);
+    for(const j of [-1,0,1]){
+      const a=slim ? -3.75 : -3.39;
+      H.slab(cuff,H.rect(j*.27-.07,j*.27+.07,a-.07,a+.07,z+.127,.025),[0,0,1],.024,.81,"#bb8854",black);
+    }
     const boot=geometry(),w=slim?(lean ? .85 : big?1.31:1.08):(lean?1.1:big||wide?1.96:1.61);
     const d=slim?(lean ? .9 : big?1.51:1.25):(lean?1.34:big?2.21:wide?2.14:1.8);
     H.loft(boot,[[-2.59,0],[-2.67,.09],[-2.81,.09],[-2.88,.05],[-3.3,0],[-4.07,-.04],[-4.2,-.12]]
@@ -245,8 +321,10 @@
     const p = 0.016, W = "#fff6e8", bar = (x0, x1, y0, y1) => box({ w: (x1 - x0) * p, h: (y1 - y0) * p, d: 0.012, color: W, offset: { x: (x0 + x1) / 2 * p, y: (y0 + y1) / 2 * p, z: 0.024 } });
     const glyph = merge(bar(-1.6, -0.5, -3, 3), bar(-1.6, 0.9, 2, 3), bar(-1.6, 1.1, -0.5, 0.5), bar(-1.6, 1.3, -3, -2),
       bar(0.9, 1.9, 0.5, 2), bar(1.1, 2.2, -2, -0.5), bar(-1.1, -0.5, 3, 4), bar(0.1, 0.7, 3, 4), bar(-1.1, -0.5, -4, -3), bar(0.1, 0.7, -4, -3));
-    return merge(forward(lathe({ profile: [[0, 0], [0.087, 0], [0.093, 0.005], [0.093, 0.017], [0.088, 0.021], [0, 0.021]], segments: 20, color: "#f7931a" }), { x: 0, y: 0, z: 0 }),
-      BL.models.turnedZ(glyph, -0.24));
+    const minted=(profile,color)=>forward(lathe({profile,segments:24,color}),{x:0,y:0,z:0});
+    return merge(minted([[0,0],[.084,0],[.096,.006],[.096,.019],[.089,.024],[0,.024]],"#77350a"),
+      minted([[.09,.016],[.095,.02],[.09,.027],[.081,.027],[.077,.021]],"#ffb547"),
+      minted([[.079,.021],[.079,.025],[0,.025]],orange),BL.models.turnedZ(glyph,-.24));
   });
   const DOG = { white: "#f2efe9", shade: "#dcd7ce", patch: "#76614d", brindle: "#3d3028", rim: "#2a2421", smudge: "#9a8d82", pink: "#e8a2a5", ink: "#151414", iris: "#7a4520", collar: "#1f4a37", gold: "#c9a24a", speck: "#b9a999", spot: "#8c837c", freckle: "#7d5a5c" };
   const turn = (g, rx, ry, rz, tx, ty, tz) => {
@@ -268,14 +346,18 @@
   };
   const fore = (H, sections, colors, y, z) => turn(H.loft(geometry(), sections, colors), Math.PI / 2, 0, 0, 0, y, z);
   const dogEar = (H, s) => {
-    const m = (pts) => pts.map(([x, y]) => [x * s, y]);
-    const low = plate(H, geometry(), m([[-0.6, 0], [0.6, 0], [0.38, 1.05], [-0.3, 1.05]]), 0.13, DOG.white, DOG.shade);
-    H.slab(low, m([[-0.32, 0.15], [0.36, 0.15], [0.22, 1.0], [-0.14, 1.0]]).map(([x, y]) => [x, y, 0.13]), [0, 0, 1], 0.03, 0.9, DOG.pink);
-    for (const [x, y] of [[-0.12, 0.35], [0.14, 0.55], [0.02, 0.8], [0.22, 0.3]]) H.slab(low, H.rect(x * s - 0.05, x * s + 0.05, y - 0.05, y + 0.05, 0.16), [0, 0, 1], 0.015, 1, DOG.freckle);
-    const tip = turn(plate(H, geometry(), m([[-0.3, 0], [0.38, 0], [0.12, 0.85]]), 0.12, DOG.white, DOG.shade), 1.15, 0, 0, 0, 1.03, 0.02);
-    return turn(merge(low, tip), -0.1, 0.4 * s, -0.5 * s, 1.0 * s, 7.85, 3.25);
+    const m = pts => pts.map(([x,y])=>[x*s,y]);
+    const low=plate(H,geometry(),m([[-.49,0],[.45,.04],[.48,.67],[.3,1.14],[-.1,1.27],[-.4,.98]]),.115,DOG.white,DOG.shade);
+    const inner=m([[-.33,.19],[.25,.21],[.32,.67],[.14,1.02],[-.19,.89]]);
+    H.slab(low,inner.map(([x,y])=>[x,y,.116]),[0,0,1],.039,.74,DOG.pink,"#c97971");
+    for(const [x,y] of [[.06,.44],[-.1,.62],[.19,.65]])
+      H.slab(low,H.rect(x*s-.034,x*s+.034,y-.03,y+.03,.154),[0,0,1],.009,.9,DOG.freckle);
+    const tip=plate(H,geometry(),m([[-.43,0],[.41,.02],[.34,.38],[.075,.88],[-.065,.9],[-.3,.55]]),.095,DOG.white,DOG.shade);
+    turn(tip,1.97,.18*s,.23*s,0,1.06,.06);
+    return turn(merge(low,tip),-.14,.3*s,-.62*s,1.18*s,7.78,3.34);
   };
-  const BACK = [[0, 1.1, 1.15, 0.45], [1.0, 1.55, 1.5, 0.55], [2.6, 1.32, 1.25, 0.5, 0, -0.2], [4.3, 1.75, 1.85, 0.62, 0, 0.15], [5.7, 1.55, 1.5, 0.58, 0, -0.1], [6.3, 1.05, 1.0, 0.4, 0, -0.4]];
+  const BACK = [[0,1.05,1.13,.44],[.53,1.51,1.45,.62],[1.25,1.52,1.51,.59],[2.5,1.3,1.28,.52,0,-.19],
+    [3.45,1.55,1.66,.66],[4.35,1.72,1.81,.71,0,.08],[5.21,1.7,1.76,.74],[5.91,1.43,1.45,.56,0,-.19],[6.35,.94,.95,.41,0,-.38]];
   const SPECKS = [[0.9, 0.5], [1.4, 1.1], [1.8, 0.2], [2.2, 1.4], [2.5, 0.8], [2.9, 0.35], [3.2, 1.2], [3.5, 0.6], [3.9, 1.5], [4.1, 0.25], [1.2, 1.7], [3.0, 1.8], [2.0, 0.95], [4.5, 1.0],
     [0.6, 1.3], [1.6, 0.6], [2.7, 1.6], [3.4, 0.15], [3.7, 1.0], [4.2, 1.7], [4.8, 0.5], [2.3, 0.1], [1.0, 0.9], [3.3, 1.55]];
   const ticking = (H, g) => {
@@ -315,11 +397,11 @@
     }
     for (let i = 0; i + 1 < rings.length; i++) for (let k = 0; k < sides; k++) {
       const q = (k + 1) % sides;
-      face(cap, [rings[i][k], rings[i + 1][k], rings[i + 1][q], rings[i][q]], i % 2 ? red : fold, { emissive: .08 });
+      face(cap, [rings[i][k], rings[i + 1][k], rings[i + 1][q], rings[i][q]], (k+i)%5===1 ? fold : red, { emissive: .08 });
     }
     const [tx, ty, tz] = HAT_SPINE[HAT_SPINE.length - 1];
     return merge(cap,
-      lathe({ segments: 14, color: fur, emissive: .1, profile: [[0, -.03], [.34, -.03], [.43, -.02], [.47, .06], [.45, .14], [.36, .17], [.3, .16]] }),
+      lathe({ segments: 14, color: fur, emissive: .1, profile: [[0,-.03],[.34,-.03],[.436,-.03],[.47,.004],[.47,.103],[.446,.14],[.36,.17],[.3,.16]] }),
       M.moved(lathe({ segments: 10, color: fur, emissive: .1, profile: Array.from({ length: 7 }, (_, k) => [Math.sin(Math.PI * k / 6) * .1, -Math.cos(Math.PI * k / 6) * .1]) }), tx + .02, ty - .1, tz));
   });
   const dogHat = () => {
@@ -353,24 +435,27 @@
     });
     for(let j=0;j<rows.length-1;j++) for(let i=0;i<rows[j].length;i++){
       const k=(i+1)%rows[j].length, inPatch=j>0 && i>=14 && i<26;
-      const streak=(i===17+(j>>1) || i===22+(j>>1)) && j>1 && j<7;
+      const streak=(i===17+(j>>1)||i===22+(j>>1)||i===15+j) && j>1 && j<7;
       face(g,[rows[j][i],rows[j][k],rows[j+1][k],rows[j+1][i]],inPatch?(streak?dark:warm):white);
     }
     face(g,rows[0].slice().reverse(),white); face(g,rows.at(-1),white);
     const oval=(a,y,width,height,offset,color)=>{
       const ids=[];
       for(let i=0;i<12;i++){
-        const t=i*Math.PI/6;
-        ids.push(pushVert(g,...coatPoint(y+height*Math.sin(t),a+width*Math.cos(t),offset)));
+        const t=i*Math.PI/6,dx=width*Math.cos(t),dy=height*Math.sin(t);
+        ids.push(pushVert(g,...coatPoint(y+dy+.13*Math.sign(a)*dx,a+dx,offset)));
       }
       const center=pushVert(g,...coatPoint(y,a,offset+.009)), ink=hexToRgb(color);
       for(let i=0;i<ids.length;i++) face(g,[center,ids[i],ids[(i+1)%ids.length]],ink);
     };
     for(const side of [-1,1]) {
       const a=.45*side;
-      if(side<0)oval(a,7.34,.205,.204,.022,DOG.rim); oval(a,7.34,.165,.148,.047,DOG.ink);
-      oval(a,7.34,.11,.127,.06,DOG.iris); oval(a,7.34,.05,.096,.075,DOG.ink);
-      oval(a-.038,7.40,.027,.036,.086,"#fff8ed");
+      oval(a,7.345,.212,.184,.024,side<0?DOG.rim:DOG.brindle);
+      oval(a,7.34,.18,.156,.05,DOG.ink);
+      oval(a,7.334,.119,.133,.072,"#b36c39");
+      oval(a,7.35,.088,.111,.092,"#271c1b");
+      oval(a-.041,7.409,.033,.044,.115,"#fffaf1");
+      oval(a+.052,7.306,.014,.019,.11,"#e4b481");
     }
     return g;
   };
@@ -378,30 +463,54 @@
     const { white, ink, collar, gold } = DOG;
     const g = fore(H, BACK, white, 4.3, -3.0);
     ticking(H, g);
-    H.loft(g, [[4.6, 1.15, 1.1, 0.45, 0, 2.4], [5.9, 1.05, 1.0, 0.4, 0, 3.0], [6.6, 1.0, 0.95, 0.4, 0, 3.3]], white);
-    const CW = 1.14, CD = 0.98;
+    H.loft(g, [[3.14,.76,.78,.31,0,2.395],[3.76,1.22,1.04,.43,0,2.53],
+      [4.47,1.22,1.10,.44,0,2.56],[5.16,1.074,1.015,.412,0,2.733],
+      [5.87,1.04,.99,.41,0,3],[6.6,1,.95,.4,0,3.3]], white);
+    const CW = 1.18, CD = 1.081;
     const band = H.loft(geometry(), [[-0.15, CW - 0.04, CD - 0.04, 0.41], [-0.1, CW, CD, 0.45], [0.1, CW, CD, 0.45], [0.15, CW - 0.04, CD - 0.04, 0.41]], collar, [false, false]);
     H.slab(band, [[0.17, -0.13, -CD], [-0.17, -0.13, -CD], [-0.17, 0.13, -CD], [0.17, 0.13, -CD]], [0, 0, -1], 0.06, 0.7, gold);
-    const neckband = turn(band, 0.55, 0, 0, 0, 5.66, 2.95);
-    const muzzle = fore(H, [[0,.92,.62,.30],[.6,.84,.56,.28,0,.03],[1.1,.72,.48,.24,0,.08],[1.4,.62,.43,.21,0,.11],[1.6,.52,.36,.17,0,.14]],white,6.52,4.3);
-    for(const side of [-1,1]) for(const [y,z] of [[6.32,5.3],[6.46,5.42],[6.3,5.52],[6.47,5.2]]) H.slab(muzzle,[[side*.705,y-.02,z-.02],[side*.705,y-.02,z+.02],[side*.705,y+.02,z+.02],[side*.705,y+.02,z-.02]],[side,0,0],.008,1,"#a59a90");
-    H.slab(muzzle,H.rect(-.03,.03,6.05,6.33,5.902),[0,0,1],.006,1,"#2a2220");
-    H.slab(muzzle,H.rect(-.2,.2,6.04,6.1,5.902,.03),[0,0,1],.006,1,"#2a2220");
-    const nose = fore(H, [[0,.30,.20,.10],[.15,.37,.23,.12,0,-.01],[.32,.36,.21,.12],[.42,.27,.15,.09,0,.03]],["#3a3132","#211c1d",ink],6.55,5.73);
-    H.slab(nose,H.rect(-.1,.1,6.6,6.645,6.15,.02),[0,0,1],.006,1,"#4a4042");
-    for(const side of [-1,1]) H.slab(nose,H.rect(side*.135-.06,side*.135+.06,6.47,6.55,6.15,.025,side*.35),[0,0,1],.012,1,"#060607");
-    const jaw = fore(H,[[0,.70,.26,.12],[.75,.60,.22,.11],[1.18,.44,.16,.09]],DOG.shade,5.86,4.38);
-    const lip = merge(fore(H,[[0,.925,.02,.01,0,.6],[1.1,.725,.02,.01,0,.54],[1.6,.525,.02,.01,0,.49]],"#2a2220",6.52,4.3),
-      fore(H,[[.75,.55,.025,.015],[1.19,.42,.025,.015]],"#3a2f2b",6.06,4.38));
-    const tag = fore(H,[[0,.19,.20,.09],[.055,.19,.20,.09]],gold,5.65,4.06);
+    for(const y of [-.109,.109])H.loft(band,[[y-.013,CW+.008,CD+.008,.45],[y+.013,CW+.008,CD+.008,.45]],"#477760",[false,false]);
+    for(const s of [-1,1])for(const z of [-.41,0,.41])
+      H.slab(band,[[-.045,-.046],[.045,-.046],[.045,.046],[-.045,.046]].map(([a,b])=>[s*CW,b,z+a]),[s,0,0],.026,.76,gold);
+    const neckband=turn(band,.55,0,0,0,5.714,2.98);
+    const muzzle=fore(H,[[0,.88,.59,.29],[.47,.911,.57,.283,0,.04],[.94,.80,.53,.234,0,.074],
+      [1.31,.704,.476,.221,0,.119],[1.53,.568,.398,.194,0,.134],[1.625,.436,.341,.168,0,.11]],white,6.52,4.29);
+    for(const side of [-1,1]){
+      for(const [y,z,x] of [[6.32,5.3,.783],[6.46,5.42,.752],[6.3,5.54,.72],[6.47,5.2,.81]])
+        H.slab(muzzle,[[x+.007,y-.025,z-.025],[x-.007,y-.025,z+.025],[x-.007,y+.025,z+.025],[x+.007,y+.025,z-.025]].map(([a,b,c])=>[side*a,b,c]),[side,0,.24],.012,.82,DOG.smudge);
+    }
+    const nose=fore(H,[[0,.291,.173,.1],[.174,.345,.197,.105],[.314,.329,.182,.111],[.39,.252,.142,.093]],["#382f2e","#201e1e",ink],6.568,5.736);
+    H.slab(nose,H.rect(-.097,.094,6.635,6.673,6.126,.019),[0,0,1],.006,1,"#544949");
+    for(const side of [-1,1])H.slab(nose,H.rect(side*.131-.064,side*.131+.064,6.51,6.591,6.126,.031,side*.29),[0,0,1],.008,.83,"#080708");
+    const jaw=fore(H,[[0,.72,.29,.12],[.75,.627,.245,.13],[1.19,.456,.173,.11],[1.39,.319,.113,.074]],DOG.shade,5.866,4.367);
+    const lip=geometry();
+    const smile=[[0,6.39,5.923],[0,6.11,5.923],[.158,6.062,5.923],[.298,6.059,5.91],
+      [.457,6.058,5.82],[.629,6.057,5.6],[.734,6.07,5.23],[.823,6.126,4.99],[.915,6.2,4.805]];
+    for(const s of [-1,1]){
+      let prev;
+      for(const [i,[x,y,z]] of smile.entries()){
+        const pair=[-1,1].map(d=>pushVert(lip,s*x+(i<2?d*.019:i>3?s*d*.029:0),y+(i<2?0:d*.028),z));
+        if(i&&!(s<0&&i===1)){
+          const q=[...prev,pair[1],pair[0]];
+          face(lip,q,hexToRgb("#36282a"));face(lip,q.slice().reverse(),hexToRgb("#36282a"));
+        }
+        prev=pair;
+      }
+    }
+    const tag=fore(H,[[0,.177,.21,.085],[.046,.204,.237,.094],[.091,.178,.206,.079]],["#77502b",gold],4.855,3.905);
+    H.slab(tag,H.rect(-.048,.048,5.012,5.14,3.791,.023),[0,0,1],.2,.94,"#f6cc72");
+    H.slab(tag,H.rect(-.092,.092,4.765,4.944,3.996,.067),[0,0,1],.009,.84,"#f6c660");
     return merge(g,dogHead(),neckband,tag,muzzle,nose,jaw,lip,dogEar(H,-1),dogEar(H,1),dogHat());
   };
   const dogLeg = (H, rear) => {
-    const g = H.loft(geometry(), rear
-    ? [[-3.8, 0.5, 0.62, 0.18, 0, 0.15], [-3.45, 0.46, 0.56, 0.16, 0, 0.1], [-2.0, 0.4, 0.45, 0.15, 0, -0.15], [-0.8, 0.62, 0.75, 0.24, 0, -0.05], [0.6, 0.8, 0.95, 0.3]]
-    : [[-3.8, 0.5, 0.62, 0.18, 0, 0.15], [-3.45, 0.46, 0.56, 0.16, 0, 0.1], [-1.8, 0.42, 0.48, 0.16], [-0.3, 0.55, 0.62, 0.22], [0.6, 0.7, 0.75, 0.26]], [DOG.shade, DOG.white, DOG.white, DOG.white]);
-    for (const x of [-0.18, 0.18]) H.slab(g, H.rect(x - 0.025, x + 0.025, -3.76, -3.48, 0.775), [0, 0, 1], 0.012, 1, "#a9a49c");
-    if (!rear) for (const [x, y, f] of [[-0.1, -2.6, 0.567], [0.14, -2.2, 0.523], [-0.05, -1.6, 0.49], [0.12, -3.0, 0.611], [0.02, -1.1, 0.513]]) H.slab(g, H.rect(x - 0.04, x + 0.04, y - 0.04, y + 0.04, f), [0, 0, 1], 0.012, 1, DOG.spot);
+    const g=H.loft(geometry(), rear
+      ? [[-3.8,.502,.765,.259,0,.25],[-3.58,.544,.788,.234,0,.25],[-3.33,.426,.469,.172],
+        [-2.18,.363,.411,.153,0,-.161],[-1.95,.414,.47,.16,0,-.19],[-1.28,.49,.605,.19,0,.051],[-.658,.66,.786,.235,0,.147],[.35,.727,.85,.265]]
+      : [[-3.8,.54,.79,.256,0,.246],[-3.58,.572,.82,.268,0,.238],[-3.31,.46,.531,.172,0,.048],
+        [-2.55,.411,.459,.145],[-1.74,.438,.49,.163],[-.86,.55,.607,.226],[.56,.716,.748,.264]], [DOG.shade,DOG.white]);
+    for(const x of [-.167,.167])H.slab(g,H.rect(x-.021,x+.021,-3.791,-3.58,rear?1.041:1.059,.017),[0,0,1],.009,.8,"#9e938c");
+    if(!rear)for(const [x,y,f] of [[-.1,-2.6,.467],[.14,-2.2,.472],[-.05,-1.6,.509],[.12,-3,.53],[.02,-1.1,.575]])
+      H.slab(g,H.rect(x-.04,x+.04,y-.04,y+.04,f),[0,0,1],.013,.85,DOG.spot);
     return g;
   };
   const dog = (k) => {
